@@ -105,3 +105,23 @@ posts_list:
     route_params:
         type: !dynamic [ 'App\\MyClass::getValue', prop ]
 ```
+
+## Autocompletion and Validation
+
+To get autocompletion and validation in your IDE, point the file to the JSON schema of purge subscriptions in a comment
+at the top:
+
+```yaml
+# config/purgatory/post.yaml
+# yaml-language-server: $schema=../../vendor/sofascore/purgatory-bundle/config/schema/purge-subscriptions.schema.json
+
+post_details:
+    class: App\Entity\Post
+```
+
+Since Symfony 8.2, the `lint:yaml` command also validates the file against this schema when `opis/json-schema` is
+installed. Files that use tags such as `!for_groups` need the `--parse-tags` option:
+
+```shell
+bin/console lint:yaml config/purgatory --parse-tags
+```

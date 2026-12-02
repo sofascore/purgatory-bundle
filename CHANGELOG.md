@@ -14,6 +14,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   create your own context attributes, and the `context` option of `#[PurgeOn]` also accepts it. Custom subscription
   resolvers should pass `RouteMetadata::$context` to the purge subscriptions they create by @petarf-sofascore
   in https://github.com/sofascore/purgatory-bundle/pull/182
+- Add a JSON schema for YAML purge subscriptions, for autocompletion and validation in IDEs and with `lint:yaml`
+  by @HypeMC in https://github.com/sofascore/purgatory-bundle/pull/184
 
 ### Changed
 
