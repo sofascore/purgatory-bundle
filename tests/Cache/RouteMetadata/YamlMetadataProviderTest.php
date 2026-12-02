@@ -133,6 +133,9 @@ final class YamlMetadataProviderTest extends TestCase
             'param9' => new DynamicValues([DummyClass::class, 'getValues']),
             'param10' => new DynamicValues([DummyClass::class, 'getValues'], 'bar'),
             'param11' => new ExpressionValues('constant("App\\\\Foo::MAP")[obj.geValue()]'),
+            'param12' => new CompoundValues(
+                new DynamicValues([DummyClass::class, 'getValues'], 'bar'),
+            ),
         ], $metadata[0]->purgeOn->routeParams);
         self::assertNull($metadata[0]->purgeOn->if);
         self::assertNull($metadata[0]->purgeOn->actions);

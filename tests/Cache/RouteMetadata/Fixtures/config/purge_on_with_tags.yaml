@@ -15,3 +15,5 @@ foo_bar:
         param9: !dynamic [ [ 'Sofascore\PurgatoryBundle\Tests\Cache\RouteMetadata\Fixtures\DummyClass', 'getValues' ] ]
         param10: !dynamic [ [ 'Sofascore\PurgatoryBundle\Tests\Cache\RouteMetadata\Fixtures\DummyClass', 'getValues' ], 'bar' ]
         param11: !expression 'constant("App\\Foo::MAP")[obj.geValue()]'
+        param12: !compound
+            - !dynamic [ [ 'Sofascore\PurgatoryBundle\Tests\Cache\RouteMetadata\Fixtures\DummyClass', 'getValues' ], 'bar' ]

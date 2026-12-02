@@ -61,7 +61,7 @@
             "additionalProperties": false
         },
         "routeParam": {
-            "$comment": "The value under a YAML tag is validated as if it had no tag, so numbers, booleans and null are accepted for !raw values, and lists of lists for !compound and !dynamic.",
+            "$comment": "The value under a YAML tag is validated as if it had no tag, so numbers, booleans and null are accepted for !raw values, and lists nested three levels deep for a !dynamic array callable inside !compound.",
             "oneOf": [
                 { "$ref": "#/definitions/scalar" },
                 {
@@ -70,7 +70,16 @@
                     "items": {
                         "oneOf": [
                             { "$ref": "#/definitions/scalar" },
-                            { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/scalar" } }
+                            {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                    "oneOf": [
+                                        { "$ref": "#/definitions/scalar" },
+                                        { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/scalar" } }
+                                    ]
+                                }
+                            }
                         ]
                     }
                 }
