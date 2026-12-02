@@ -18,7 +18,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - Compile the `if` expressions of `#[PurgeOn]` attributes when warming up the cache on Symfony 8.2 and later, so they
-  are evaluated without being parsed by @HypeMC in https://github.com/sofascore/purgatory-bundle/pull/188
+  are evaluated without being parsed, except in the inverse subscriptions of `OneTo*` relations by @HypeMC
+  in https://github.com/sofascore/purgatory-bundle/pull/188
 
 ## [2.2.0] - 2026-11-16
 
