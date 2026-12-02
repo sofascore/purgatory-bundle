@@ -14,6 +14,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   create your own context attributes, and the `context` option of `#[PurgeOn]` also accepts it. Custom subscription
   resolvers should pass `RouteMetadata::$context` to the purge subscriptions they create by @petarf-sofascore
   in https://github.com/sofascore/purgatory-bundle/pull/182
+- Support `[*]` anywhere in a property path on Symfony 8.2+, such as followed by an index in `items[*][id]`, and `[\*]`
+  for a literal `*` index by @HypeMC in https://github.com/sofascore/purgatory-bundle/pull/187
 
 ## [2.2.0] - 2026-11-16
 
