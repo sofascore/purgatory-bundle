@@ -177,6 +177,7 @@ final class YamlMetadataProviderTest extends TestCase
 
         self::assertCount(2, $metadata);
         self::assertSame(['throttle' => 8, 'reasons' => ['comment', 'rating'], 'action' => Action::Delete], $metadata[0]->purgeOn->context);
+        self::assertSame(['throttle' => 8, 'reasons' => ['comment', 'rating'], 'action' => Action::Delete], $metadata[0]->context);
         self::assertSame([], $metadata[1]->purgeOn->context);
     }
 

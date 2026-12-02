@@ -77,4 +77,82 @@ When purges are processed asynchronously, the context travels in the Messenger m
 the enum's value in the context and turn it back into a case in the purger, for example with
 `Priority::from($context['priority'])`.
 
+### Sharing Context Across a Controller
+
+To give every subscription of a controller or of an action the same context, add the [`#[PurgeContext]`][1] attribute to
+the controller class or to the action. It accepts the same values as the `context` parameter of `#[PurgeOn]`:
+
+```php
+use Sofascore\PurgatoryBundle\Attribute\PurgeContext;
+use Sofascore\PurgatoryBundle\Attribute\PurgeOn;
+
+#[PurgeContext(['priority' => 'low', 'varnish' => ['tags' => ['social'], 'ttl' => 60]])]
+class SocialController
+{
+    #[Route('/social/feed', 'social_feed')]
+    #[PurgeOn(Post::class)]
+    public function feedAction()
+    {
+    }
+
+    #[Route('/social/post/{id}', 'social_post')]
+    #[PurgeContext(['varnish' => ['tags' => ['social', 'post'], 'ttl' => 5]])]
+    #[PurgeOn(Post::class)]
+    #[PurgeOn(Comment::class, routeParams: ['id' => 'post.id'], context: ['priority' => 'high'])]
+    public function postAction(Post $post)
+    {
+    }
+
+    #[Route('/social/live', 'social_live')]
+    #[PurgeContext(['varnish' => null])]
+    #[PurgeOn(Post::class)]
+    public function liveAction()
+    {
+    }
+}
+```
+
+The context of a subscription starts as the context of the class. The context of the action replaces the top-level keys
+it sets, and then the `context` parameter of `#[PurgeOn]` does the same. A value replaces the previous one as a whole,
+without merging nested arrays, so `postAction()` repeats the `social` tag to keep it. To clear a value, set it to
+`null`, as `liveAction()` does.
+
+In this example, the purger receives these contexts:
+
+| Route         | Entity    | Context                                                                           |
+|---------------|-----------|-----------------------------------------------------------------------------------|
+| `social_feed` | `Post`    | `['priority' => 'low', 'varnish' => ['tags' => ['social'], 'ttl' => 60]]`         |
+| `social_post` | `Post`    | `['priority' => 'low', 'varnish' => ['tags' => ['social', 'post'], 'ttl' => 5]]`  |
+| `social_post` | `Comment` | `['priority' => 'high', 'varnish' => ['tags' => ['social', 'post'], 'ttl' => 5]]` |
+| `social_live` | `Post`    | `['priority' => 'low', 'varnish' => null]`                                        |
+
+The context of an action also applies to the `#[PurgeOn]` attributes of its controller class, and the order of the
+attributes doesn't matter. The `#[PurgeContext]` attribute isn't available in the YAML configuration.
+
+A controller class or action can have only one context attribute, `#[PurgeContext]` or one of your own described below,
+otherwise an exception is thrown during cache warmup.
+
+#### Creating Your Own Context Attribute
+
+You can create your own context attributes by extending `PurgeContext`. Your attribute needs its own `#[\Attribute]`
+declaration and has to call the parent constructor:
+
+```php
+use Sofascore\PurgatoryBundle\Attribute\PurgeContext;
+
+#[\Attribute(\Attribute::TARGET_CLASS | \Attribute::TARGET_METHOD)]
+final class PurgePriority extends PurgeContext
+{
+    public function __construct(Priority $priority)
+    {
+        parent::__construct(['priority' => $priority->value]);
+    }
+}
+```
+
+You can then use `#[PurgePriority(Priority::High)]` on a controller class or action. The `context` parameter of
+`#[PurgeOn]` accepts any `PurgeContext` too, so `#[PurgeOn(Comment::class, context: new PurgePriority(Priority::High))]`
+works as well.
+
 [0]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/Purger/PurgerInterface.php
+[1]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/Attribute/PurgeContext.php
