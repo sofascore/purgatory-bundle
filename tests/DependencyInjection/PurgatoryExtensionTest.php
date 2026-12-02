@@ -25,6 +25,7 @@ use Sofascore\PurgatoryBundle\Tests\DependencyInjection\Fixtures\DummySubscripti
 use Sofascore\PurgatoryBundle\Tests\DependencyInjection\Fixtures\DummyTargetResolver;
 use Sofascore\PurgatoryBundle\Tests\DependencyInjection\Fixtures\DummyValuesResolver;
 use Symfony\Bundle\FrameworkBundle\DependencyInjection\FrameworkExtension;
+use Symfony\Component\Cache\CacheBundle;
 use Symfony\Component\Config\Resource\ResourceInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
@@ -586,6 +587,13 @@ final class PurgatoryExtensionTest extends TestCase
         $container->getCompilerPassConfig()->setRemovingPasses([]);
 
         foreach ($extensions as $extension) {
+            // since Symfony 8.2, "cache.system" comes from CacheBundle, which FrameworkBundle requires
+            if ($extension instanceof FrameworkExtension && class_exists(CacheBundle::class)) {
+                $cacheExtension = (new CacheBundle())->getContainerExtension();
+                $container->registerExtension($cacheExtension);
+                $container->loadFromExtension($cacheExtension->getAlias(), []);
+            }
+
             $container->registerExtension($extension);
             $container->loadFromExtension($extension->getAlias(), []);
         }
