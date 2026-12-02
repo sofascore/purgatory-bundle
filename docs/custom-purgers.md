@@ -79,8 +79,8 @@ the enum's value in the context and turn it back into a case in the purger, for 
 
 ### Sharing Context Across a Controller
 
-To give every subscription of a controller or of an action the same context, add the `#[PurgeContext]` attribute to the
-controller class or to the action. It accepts the same values as the `context` of a `PurgeOn`:
+To give every subscription of a controller or of an action the same context, add the [`#[PurgeContext]`][1] attribute to
+the controller class or to the action. It accepts the same values as the `context` parameter of `#[PurgeOn]`:
 
 ```php
 use Sofascore\PurgatoryBundle\Attribute\PurgeContext;
@@ -113,10 +113,11 @@ class SocialController
 ```
 
 The context of a subscription starts as the context of the class. The context of the action replaces the top-level keys
-it sets, and then the `context` of the `PurgeOn` does the same. A key replaces the whole value, so nested arrays aren't
-merged: the action above repeats the `social` tag to keep it. To remove a value, set its key to `null`.
+it sets, and then the `context` parameter of `#[PurgeOn]` does the same. A value replaces the previous one as a whole,
+without merging nested arrays, so `postAction()` repeats the `social` tag to keep it. To clear a value, set it to
+`null`, as `liveAction()` does.
 
-So the purger receives these contexts:
+In this example, the purger receives these contexts:
 
 | Route         | Entity    | Context                                                                           |
 |---------------|-----------|-----------------------------------------------------------------------------------|
@@ -125,15 +126,15 @@ So the purger receives these contexts:
 | `social_post` | `Comment` | `['priority' => 'high', 'varnish' => ['tags' => ['social', 'post'], 'ttl' => 5]]` |
 | `social_live` | `Post`    | `['priority' => 'low', 'varnish' => null]`                                        |
 
-The context of an action also applies to the `PurgeOn` attributes of its controller class, and the order of the
-attributes doesn't matter. The `#[PurgeContext]` attribute doesn't apply to subscriptions defined in YAML.
+The context of an action also applies to the `#[PurgeOn]` attributes of its controller class, and the order of the
+attributes doesn't matter. The `#[PurgeContext]` attribute isn't available in the YAML configuration.
 
-A controller class or action can have only one `#[PurgeContext]` attribute, including your own attributes described
-below. If it has more, loading the purge subscriptions fails with an exception.
+A controller class or action can have only one context attribute, `#[PurgeContext]` or one of your own described below,
+otherwise an exception is thrown during cache warmup.
 
 #### Creating Your Own Context Attribute
 
-To give a context an attribute of its own, extend `PurgeContext`. Your attribute needs its own `#[\Attribute]`
+You can create your own context attributes by extending `PurgeContext`. Your attribute needs its own `#[\Attribute]`
 declaration and has to call the parent constructor:
 
 ```php
@@ -149,7 +150,9 @@ final class PurgePriority extends PurgeContext
 }
 ```
 
-Then use `#[PurgePriority(Priority::High)]` on a controller class or action. The `context` of a `PurgeOn` accepts any
-`PurgeContext` too, so `#[PurgeOn(Comment::class, context: new PurgePriority(Priority::High))]` works as well.
+You can then use `#[PurgePriority(Priority::High)]` on a controller class or action. The `context` parameter of
+`#[PurgeOn]` accepts any `PurgeContext` too, so `#[PurgeOn(Comment::class, context: new PurgePriority(Priority::High))]`
+works as well.
 
 [0]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/Purger/PurgerInterface.php
+[1]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/Attribute/PurgeContext.php
