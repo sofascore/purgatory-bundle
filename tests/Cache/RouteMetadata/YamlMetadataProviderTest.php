@@ -422,6 +422,7 @@ final class YamlMetadataProviderTest extends TestCase
 
     #[TestWith(['purge_on_not_array.yaml'])]
     #[TestWith(['purge_on_unsupported_keys.yaml'])]
+    #[TestWith(['purge_on_with_unsupported_key.yaml'])]
     #[TestWith(['purge_on_with_invalid_context.yaml'])]
     #[TestWith(['purge_on_with_invalid_actions.yaml'])]
     public function testSchemaRejectsInvalidFile(string $file): void
