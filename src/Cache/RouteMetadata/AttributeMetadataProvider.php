@@ -84,11 +84,13 @@ final class AttributeMetadataProvider implements RouteMetadataProviderInterface
         }
 
         if (\count($attributes) > 1) {
+            $counts = array_count_values(array_map(static fn (\ReflectionAttribute $attribute): string => $attribute->getName(), $attributes));
+
             throw new LogicException(\sprintf(
-                'The "%s" controller %s can only have one "#[PurgeContext]" attribute or subclass of it, found "%s".',
+                'The "%s" controller %s can only have one "#[PurgeContext]" attribute or subclass of it, found %s.',
                 $reflection instanceof \ReflectionMethod ? $reflection->class.'::'.$reflection->name.'()' : $reflection->name,
                 $reflection instanceof \ReflectionMethod ? 'method' : 'class',
-                implode('", "', array_map(static fn (\ReflectionAttribute $attribute): string => $attribute->getName(), $attributes)),
+                implode(', ', array_map(static fn (string $name, int $count): string => '"'.$name.'"'.($count > 1 ? ' '.$count.' times' : ''), array_keys($counts), $counts)),
             ));
         }
 

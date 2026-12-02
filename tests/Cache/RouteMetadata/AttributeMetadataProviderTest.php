@@ -18,6 +18,8 @@ use Sofascore\PurgatoryBundle\Tests\Cache\RouteMetadata\Fixtures\ExtendedContext
 use Sofascore\PurgatoryBundle\Tests\Cache\RouteMetadata\Fixtures\FooController;
 use Sofascore\PurgatoryBundle\Tests\Cache\RouteMetadata\Fixtures\MethodContextController;
 use Sofascore\PurgatoryBundle\Tests\Cache\RouteMetadata\Fixtures\PurgePriority;
+use Sofascore\PurgatoryBundle\Tests\Cache\RouteMetadata\Fixtures\PurgeReason;
+use Sofascore\PurgatoryBundle\Tests\Cache\RouteMetadata\Fixtures\RepeatedContextsController;
 use Sofascore\PurgatoryBundle\Tests\Cache\RouteMetadata\Fixtures\TwoClassContextsController;
 use Sofascore\PurgatoryBundle\Tests\Cache\RouteMetadata\Fixtures\TwoMethodContextsController;
 use Symfony\Component\Routing\Route;
@@ -377,9 +379,10 @@ final class AttributeMetadataProviderTest extends TestCase
         self::assertSame(['priority' => 'high'], $metadata[2]->context);
     }
 
-    #[TestWith([TwoClassContextsController::class, TwoClassContextsController::class, 'class'])]
-    #[TestWith([TwoMethodContextsController::class, TwoMethodContextsController::class.'::fooAction()', 'method'])]
-    public function testMoreThanOnePurgeContextIsRejected(string $controller, string $name, string $kind): void
+    #[TestWith([TwoClassContextsController::class, TwoClassContextsController::class, 'class', PurgeContext::class, ''])]
+    #[TestWith([TwoMethodContextsController::class, TwoMethodContextsController::class.'::fooAction()', 'method', PurgeContext::class, ''])]
+    #[TestWith([RepeatedContextsController::class, RepeatedContextsController::class, 'class', PurgeReason::class, ' 2 times'])]
+    public function testMoreThanOnePurgeContextIsRejected(string $controller, string $name, string $kind, string $firstAttribute, string $firstAttributeTimes): void
     {
         $collection = new RouteCollection();
 
@@ -404,10 +407,11 @@ final class AttributeMetadataProviderTest extends TestCase
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage(\sprintf(
-            'The "%s" controller %s can only have one "#[PurgeContext]" attribute or subclass of it, found "%s", "%s".',
+            'The "%s" controller %s can only have one "#[PurgeContext]" attribute or subclass of it, found "%s"%s, "%s".',
             $name,
             $kind,
-            PurgeContext::class,
+            $firstAttribute,
+            $firstAttributeTimes,
             PurgePriority::class,
         ));
 
