@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Sofascore\PurgatoryBundle\Tests\Cache\RouteMetadata;
 
+use Opis\JsonSchema\Errors\ErrorFormatter;
+use Opis\JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -28,10 +30,14 @@ use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 use Symfony\Component\Routing\RouterInterface;
+use Symfony\Component\Yaml\Tag\TaggedValue;
+use Symfony\Component\Yaml\Yaml;
 
 #[CoversClass(YamlMetadataProvider::class)]
 final class YamlMetadataProviderTest extends TestCase
 {
+    private const SCHEMA = __DIR__.'/../../../config/schema/purge-subscriptions.schema.json';
+
     public function testRouteMetadata(): void
     {
         $collection = new RouteCollection();
@@ -399,5 +405,63 @@ final class YamlMetadataProviderTest extends TestCase
         $this->expectExceptionMessage($message);
 
         [...$provider->provide()];
+    }
+
+    #[TestWith(['purge_on_simple.yaml'])]
+    #[TestWith(['purge_on_with_tags.yaml'])]
+    #[TestWith(['purge_on_with_callable_if.yaml'])]
+    #[TestWith(['purge_on_with_context.yaml'])]
+    #[TestWith(['purge_on_multiple.yaml'])]
+    public function testSchemaAcceptsValidFile(string $file): void
+    {
+        self::assertSame([], self::validateAgainstSchema(__DIR__.'/Fixtures/config/'.$file));
+    }
+
+    #[TestWith(['purge_on_not_array.yaml'])]
+    #[TestWith(['purge_on_unsupported_keys.yaml'])]
+    #[TestWith(['purge_on_with_invalid_context.yaml'])]
+    #[TestWith(['purge_on_with_invalid_actions.yaml'])]
+    public function testSchemaRejectsInvalidFile(string $file): void
+    {
+        self::assertNotSame([], self::validateAgainstSchema(__DIR__.'/Fixtures/config/'.$file));
+    }
+
+    public function testSchemaAllowsTheSupportedKeys(): void
+    {
+        /** @var array{definitions: array{purgeSubscription: array{properties: array<string, mixed>}}} $schema */
+        $schema = json_decode((string) file_get_contents(self::SCHEMA), true, flags: \JSON_THROW_ON_ERROR);
+
+        self::assertEqualsCanonicalizing(
+            (new \ReflectionClassConstant(YamlMetadataProvider::class, 'ALLOWED_KEYS'))->getValue(),
+            array_keys($schema['definitions']['purgeSubscription']['properties']),
+        );
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    private static function validateAgainstSchema(string $file): array
+    {
+        $data = Yaml::parseFile($file, Yaml::PARSE_CONSTANT | Yaml::PARSE_CUSTOM_TAGS | Yaml::PARSE_OBJECT_FOR_MAP);
+
+        $error = (new Validator())->validate(
+            json_decode(json_encode(self::replaceTagsWithValues($data), \JSON_THROW_ON_ERROR), flags: \JSON_THROW_ON_ERROR),
+            json_decode((string) file_get_contents(self::SCHEMA), flags: \JSON_THROW_ON_ERROR),
+        )->error();
+
+        return null !== $error ? (new ErrorFormatter())->format($error) : [];
+    }
+
+    private static function replaceTagsWithValues(mixed $data): mixed
+    {
+        if ($data instanceof TaggedValue) {
+            return self::replaceTagsWithValues($data->getValue());
+        }
+
+        if ($data instanceof \stdClass) {
+            return (object) array_map(self::replaceTagsWithValues(...), (array) $data);
+        }
+
+        return \is_array($data) ? array_map(self::replaceTagsWithValues(...), $data) : $data;
     }
 }
