@@ -51,6 +51,11 @@ Instructions for AI coding agents working on PurgatoryBundle. They complement wh
 - Docs and the changelog wrap at 120 characters.
 - Document a feature where its users look. For example, what only matters to custom purgers goes in
   `docs/custom-purgers.md`, not the README.
+- Follow the conventions of the existing docs. For example, write an attribute as `#[PurgeOn]`, not `PurgeOn`, and link
+  to a source file with a numbered reference at the end of the file, not inline.
+- Links to the bundle's source point at the branch the docs are on, such as `blob/1.x/`. A link added on `1.x` can
+  merge into `2.x` without a conflict, so change it to `blob/2.x/` in the merge.
+- Make sure an example does what the text around it says, including any output it shows, for example by running it.
 
 ## Changelog
 
