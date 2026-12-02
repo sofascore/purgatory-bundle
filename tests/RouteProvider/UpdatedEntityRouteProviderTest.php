@@ -599,7 +599,14 @@ final class UpdatedEntityRouteProviderTest extends TestCase
                 ->willReturnOnConsecutiveCalls(true, true, false);
         }
 
-        $propertyAccessor = new PurgatoryPropertyAccessor(PropertyAccess::createPropertyAccessor());
+        $propertyAccessorBuilder = PropertyAccess::createPropertyAccessorBuilder();
+
+        // @TODO Remove the check when Symfony <8.2 support is dropped
+        if (method_exists($propertyAccessorBuilder, 'enableWildcardReads')) {
+            $propertyAccessorBuilder->enableWildcardReads();
+        }
+
+        $propertyAccessor = new PurgatoryPropertyAccessor($propertyAccessorBuilder->getPropertyAccessor());
 
         $routeParamValueResolvers = [
             PropertyValues::type() => static fn () => new PropertyValuesResolver($propertyAccessor),

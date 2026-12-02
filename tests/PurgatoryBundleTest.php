@@ -17,6 +17,7 @@ use Sofascore\PurgatoryBundle\Listener\EntityChangePurgeSwitcherInterface;
 use Sofascore\PurgatoryBundle\PurgatoryBundle;
 use Sofascore\PurgatoryBundle\Purger\Messenger\PurgeMessage;
 use Sofascore\PurgatoryBundle\Purger\PurgerInterface;
+use Sofascore\PurgatoryBundle\RouteProvider\PropertyAccess\PurgatoryPropertyAccessor;
 use Sofascore\PurgatoryBundle\Test\TestEntityChangePurgeSwitcher;
 use Sofascore\PurgatoryBundle\Tests\DependencyInjection\Fixtures\DummyController;
 use Sofascore\PurgatoryBundle\Tests\DependencyInjection\Fixtures\DummyControllerWithPurgeOn;
@@ -41,6 +42,8 @@ use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
 use Symfony\Component\DependencyInjection\Loader\XmlFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpKernel\Kernel;
+use Symfony\Component\PropertyAccess\PropertyAccessor;
+use Symfony\Component\PropertyAccess\PropertyAccessorBuilder;
 
 #[CoversClass(PurgatoryBundle::class)]
 final class PurgatoryBundleTest extends TestCase
@@ -932,6 +935,29 @@ final class PurgatoryBundleTest extends TestCase
         self::assertInstanceOf(PurgatoryDataCollector::class, $container->get('sofascore.purgatory.data_collector.public'));
     }
 
+    #[TestWith([[PropertyAccessor::MAGIC_GET | PropertyAccessor::MAGIC_SET, PropertyAccessor::THROW_ON_INVALID_PROPERTY_PATH, null, null, null]])]
+    #[TestWith([[PropertyAccessor::MAGIC_GET | PropertyAccessor::MAGIC_SET, PropertyAccessor::THROW_ON_INVALID_PROPERTY_PATH, null, null, null, false]])]
+    #[RequiresMethod(PropertyAccessorBuilder::class, 'enableWildcardReads')]
+    public function testPropertyAccessorExpandsWildcardsNatively(array $propertyAccessorArguments): void
+    {
+        $container = self::getContainer();
+        $extension = $container->getExtension('purgatory');
+
+        $container->getDefinition('property_accessor')->setArguments($propertyAccessorArguments);
+        $container->setAlias('sofascore.purgatory.property_accessor.public', 'sofascore.purgatory.property_accessor')
+            ->setPublic(true);
+
+        $container->loadFromExtension($extension->getAlias(), []);
+
+        $container->compile();
+
+        $propertyAccessor = $container->get('sofascore.purgatory.property_accessor.public');
+
+        self::assertInstanceOf(PurgatoryPropertyAccessor::class, $propertyAccessor);
+        // Only the native wildcard support reads a wildcard without a base path
+        self::assertSame([1, 2], $propertyAccessor->getValue([(object) ['id' => 1], (object) ['id' => 2]], '[*].id'));
+    }
+
     private static function getContainer(): ContainerBuilder
     {
         $bundle = new PurgatoryBundle();
@@ -941,6 +967,9 @@ final class PurgatoryBundleTest extends TestCase
         $container->setParameter('kernel.project_dir', __DIR__);
         $container->setParameter('kernel.build_dir', __DIR__);
         $container->setParameter('kernel.environment', 'dev');
+
+        // Provided by FrameworkBundle, or by PropertyAccessBundle on Symfony 8.2+
+        $container->register('property_accessor', PropertyAccessor::class);
 
         $container->registerExtension($extension);
         $bundle->build($container);
