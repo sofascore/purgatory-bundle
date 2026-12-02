@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Sofascore\PurgatoryBundle\Tests\RouteProvider\ExpressionLanguage;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\TestCase;
 use Sofascore\PurgatoryBundle\RouteProvider\ExpressionLanguage\ExpressionLanguageProvider;
 use Symfony\Component\DependencyInjection\ServiceLocator;
+use Symfony\Component\ExpressionLanguage\CompiledExpressionLanguage;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 
 #[CoversClass(ExpressionLanguageProvider::class)]
@@ -38,10 +40,28 @@ final class ExpressionLanguageProviderTest extends TestCase
 
         self::assertSame(13, $expressionLanguage->evaluate('foo(6, 7)'));
         self::assertSame(42, $expressionLanguage->evaluate('bar(6, 7)'));
+    }
 
-        self::assertSame('($functionsProvider->get(\'foo\'))(6, 7)', $code = $expressionLanguage->compile('foo(6, 7)'));
-        self::assertSame(13, eval(\sprintf('return %s;', $code)));
-        self::assertSame('($functionsProvider->get(\'bar\'))(6, 7)', $code = $expressionLanguage->compile('bar(6, 7)'));
-        self::assertSame(42, eval(\sprintf('return %s;', $code)));
+    #[RequiresMethod(CompiledExpressionLanguage::class, 'dumpCompiled')]
+    public function testFunctionsInCompiledExpressions(): void
+    {
+        $functionsProvider = new ServiceLocator([
+            'foo' => static fn () => static fn (int $x, int $y): int => $x + $y,
+        ]);
+
+        $expressionLanguage = new ExpressionLanguage(providers: [
+            new ExpressionLanguageProvider($functionsProvider),
+        ]);
+
+        $file = tempnam(sys_get_temp_dir(), 'purgatory');
+
+        try {
+            file_put_contents($file, (new CompiledExpressionLanguage($expressionLanguage))->dumpCompiled(['foo(x, 7)']));
+
+            self::assertArrayHasKey('foo(x, 7)', require $file);
+            self::assertSame(13, (new CompiledExpressionLanguage($expressionLanguage, $file))->evaluate('foo(x, 7)', ['x' => 6]));
+        } finally {
+            unlink($file);
+        }
     }
 }
