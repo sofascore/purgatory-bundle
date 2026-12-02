@@ -38,6 +38,7 @@ use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\ExpressionLanguage\CompiledExpressionLanguage;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\HttpClient\HttpClient;
@@ -249,6 +250,12 @@ final class PurgatoryBundle extends AbstractBundle implements CompilerPassInterf
 
         if (!class_exists(ExpressionLanguage::class)) {
             $container->removeDefinition('sofascore.purgatory.expression_language');
+        } elseif (class_exists(CompiledExpressionLanguage::class)) {
+            $container->getDefinition('sofascore.purgatory.expression_language')
+                ->addTag('expression_language.compiled', [
+                    'attributes' => [PurgeOn::class => ['if']],
+                    'variables' => ['obj'],
+                ]);
         }
     }
 

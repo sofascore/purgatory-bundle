@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Sofascore\PurgatoryBundle\Attribute\PurgeOn;
 use Sofascore\PurgatoryBundle\DataCollector\PurgatoryDataCollector;
 use Sofascore\PurgatoryBundle\Exception\RuntimeException;
 use Sofascore\PurgatoryBundle\Listener\EntityChangePurgeSwitcher;
@@ -40,6 +41,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
 use Symfony\Component\DependencyInjection\Loader\XmlFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\ExpressionLanguage\CompiledExpressionLanguage;
 use Symfony\Component\HttpKernel\Kernel;
 
 #[CoversClass(PurgatoryBundle::class)]
@@ -867,6 +869,24 @@ final class PurgatoryBundleTest extends TestCase
         yield [[$extension], false];
         yield [[new FrameworkExtension(), $extension], true];
         yield [[$extension, new FrameworkExtension()], true];
+    }
+
+    #[RequiresMethod(CompiledExpressionLanguage::class, 'dumpCompiled')]
+    public function testExpressionLanguageIsTaggedForCompiledExpressions(): void
+    {
+        $container = self::getContainer();
+        $extension = $container->getExtension('purgatory');
+
+        $container->getCompilerPassConfig()->setRemovingPasses([]);
+
+        $container->loadFromExtension($extension->getAlias(), []);
+
+        $container->compile();
+
+        self::assertSame([[
+            'attributes' => [PurgeOn::class => ['if']],
+            'variables' => ['obj'],
+        ]], $container->getDefinition('sofascore.purgatory.expression_language')->getTag('expression_language.compiled'));
     }
 
     #[TestWith([['profiler_integration' => true], true, true, false])]
