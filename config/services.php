@@ -47,6 +47,7 @@ use Sofascore\PurgatoryBundle\RouteProvider\PropertyAccess\PurgatoryPropertyAcce
 use Sofascore\PurgatoryBundle\RouteProvider\RemovedEntityRouteProvider;
 use Sofascore\PurgatoryBundle\RouteProvider\UpdatedEntityRouteProvider;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
+use Symfony\Component\PropertyAccess\PropertyAccessorBuilder;
 
 return static function (ContainerConfigurator $container) {
     $container->services()
@@ -294,4 +295,19 @@ return static function (ContainerConfigurator $container) {
             ])
             ->tag('console.command')
     ;
+
+    // @TODO Make unconditional when Symfony <8.2 support is dropped
+    if (method_exists(PropertyAccessorBuilder::class, 'enableWildcardReads')) {
+        $container->services()
+            ->set('sofascore.purgatory.symfony_property_accessor')
+                ->parent('property_accessor')
+                // Named, as the "property_accessor" service of FrameworkBundle <8.2 has only five arguments
+                ->arg('$wildcardReads', true)
+
+            ->get('sofascore.purgatory.property_accessor')
+                ->args([
+                    service('sofascore.purgatory.symfony_property_accessor'),
+                ])
+        ;
+    }
 };

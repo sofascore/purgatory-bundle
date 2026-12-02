@@ -60,6 +60,19 @@ public function listAction(string $tag, Comment $comment)
 In this example, URLs are generated for all combinations of `tag` and `commentId` based on the elements in the `tags`
 and `comments` collections. This ensures that each unique combination within the collections is accounted for.
 
+On Symfony 8.2 and later, `[*]` can be used anywhere in a path, not only before a property. For example, it can be
+followed by an index to read a key of every array in a JSON column:
+
+```php
+#[Route('/post/{locale}/{id<\d+>}', name: 'post_details', methods: 'GET')]
+#[PurgeOn(Post::class, routeParams: ['locale' => 'translations[*][locale]', 'id' => 'id'])]
+public function detailsAction(string $locale, Post $post)
+{
+}
+```
+
+To read an index that is literally named `*`, escape it as `[\*]`.
+
 ## Using Non-Property Values as Route Parameters
 
 In addition to mapping entity properties to route parameters, you can use various other value types. This flexibility
