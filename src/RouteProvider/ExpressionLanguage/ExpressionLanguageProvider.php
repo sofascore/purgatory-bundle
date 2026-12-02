@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Sofascore\PurgatoryBundle\RouteProvider\ExpressionLanguage;
 
+use Sofascore\PurgatoryBundle\Exception\LogicException;
 use Symfony\Component\ExpressionLanguage\ExpressionFunction;
 use Symfony\Component\ExpressionLanguage\ExpressionFunctionProviderInterface;
 use Symfony\Contracts\Service\ServiceProviderInterface;
@@ -28,7 +29,9 @@ final class ExpressionLanguageProvider implements ExpressionFunctionProviderInte
         foreach ($this->functionsProvider->getProvidedServices() as $function => $_) {
             $functions[] = new ExpressionFunction(
                 $function,
-                static fn (string ...$args): string => \sprintf('($functionsProvider->get(%s))(%s)', var_export($function, true), implode(', ', $args)),
+                // compiled code can't reach the functions provider, but compiled expressions
+                // call a function through its evaluator when its compiler throws
+                static fn () => throw new LogicException(\sprintf('The "%s" expression language function cannot be compiled.', $function)),
                 fn (array $values, mixed ...$args): mixed => $this->functionsProvider->get($function)(...$args),
             );
         }
