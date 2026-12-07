@@ -749,8 +749,13 @@ final class ApplicationTest extends AbstractKernelTestCase
         $this->entityManager->flush();
 
         $path = '/vehicle/'.$plane->id.'/number-of-engines';
+        // the identifier is in the change set when it is part of the insert, e.g. when ORM 2 takes it from a sequence on
+        // PostgreSQL, but not when an identity column generates it
+        $properties = $this->entityManager->getClassMetadata(Plane::class)->isIdGeneratorIdentity()
+            ? ['name', 'numberOfEngines']
+            : ['id', 'name', 'numberOfEngines'];
 
-        self::assertEquals([new PurgeSource(Plane::class, Action::Create, ['name', 'numberOfEngines'])], self::getPurgedSources($path));
+        self::assertEquals([new PurgeSource(Plane::class, Action::Create, $properties)], self::getPurgedSources($path));
 
         self::clearPurger();
 

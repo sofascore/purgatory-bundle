@@ -188,8 +188,9 @@ When a post is edited and commented on in the same flush, the request for the po
 of several objects of the same class, with the same action and properties, count as one source.
 
 The properties come from the change set of Doctrine, so a created object lists every property it is inserted with, and a
-removed object lists none. The list is empty when the purge request doesn't come from a change, for example when your
-own code creates it.
+removed object lists none. A created object lists its identifier when the identifier is part of the insert, for example
+when it comes from a sequence, but not when an identity column generates it. The list is empty when the purge request
+doesn't come from a change, for example when your own code creates it.
 
 [0]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/Purger/PurgerInterface.php
 [1]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/Attribute/PurgeContext.php
