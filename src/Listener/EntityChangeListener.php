@@ -13,6 +13,7 @@ use Doctrine\Persistence\Event\LifecycleEventArgs;
 use Sofascore\PurgatoryBundle\Listener\Enum\Action;
 use Sofascore\PurgatoryBundle\Purger\PurgeRequest;
 use Sofascore\PurgatoryBundle\Purger\PurgerInterface;
+use Sofascore\PurgatoryBundle\Purger\PurgeSource;
 use Sofascore\PurgatoryBundle\RouteProvider\RouteProviderInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Service\ResetInterface;
@@ -21,6 +22,12 @@ final class EntityChangeListener implements ResetInterface
 {
     /** @var array<string, PurgeRequest> */
     private array $queuedPurgeRequests = [];
+    /**
+     * Equal changes share one instance, so a strict comparison finds duplicate sources.
+     *
+     * @var array<string, PurgeSource>
+     */
+    private array $sources = [];
 
     /**
      * @param iterable<RouteProviderInterface<object>> $routeProviders
@@ -69,6 +76,7 @@ final class EntityChangeListener implements ResetInterface
     public function reset(): void
     {
         $this->queuedPurgeRequests = [];
+        $this->sources = [];
     }
 
     /**
@@ -82,6 +90,7 @@ final class EntityChangeListener implements ResetInterface
 
         $entity = $eventArgs->getObject();
         $entityChangeSet = $eventArgs->getObjectManager()->getUnitOfWork()->getEntityChangeSet($entity);
+        $source = null;
 
         foreach ($this->routeProviders as $routeProvider) {
             if (!$routeProvider->supports($action, $entity)) {
@@ -95,21 +104,44 @@ final class EntityChangeListener implements ResetInterface
                     referenceType: UrlGeneratorInterface::ABSOLUTE_URL,
                 );
 
+                $source ??= $this->getSource($entity, $action, $entityChangeSet);
                 $queued = $this->queuedPurgeRequests[$url] ?? null;
 
                 if (null === $queued) {
                     $this->queuedPurgeRequests[$url] = new PurgeRequest(
                         url: $url,
                         route: $route,
+                        sources: [$source],
                     );
-                } elseif (!\in_array($route->context, $queued->contexts, true)) {
+
+                    continue;
+                }
+
+                $hasContext = \in_array($route->context, $queued->contexts, true);
+                $hasSource = \in_array($source, $queued->sources, true);
+
+                if (!$hasContext || !$hasSource) {
                     $this->queuedPurgeRequests[$url] = new PurgeRequest(
                         url: $url,
                         route: $queued->route,
-                        contexts: [...$queued->contexts, $route->context],
+                        contexts: $hasContext ? $queued->contexts : [...$queued->contexts, $route->context],
+                        sources: $hasSource ? $queued->sources : [...$queued->sources, $source],
                     );
                 }
             }
         }
+    }
+
+    /**
+     * @param array<string, mixed> $entityChangeSet
+     */
+    private function getSource(object $entity, Action $action, array $entityChangeSet): PurgeSource
+    {
+        // Doctrine appends the properties that a listener recomputes, so equal changes can list them in another order
+        $properties = array_keys($entityChangeSet);
+        sort($properties);
+
+        return $this->sources[$entity::class.':'.$action->value.':'.implode(',', $properties)]
+            ??= new PurgeSource($entity::class, $action, $properties);
     }
 }
