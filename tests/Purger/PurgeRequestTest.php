@@ -6,7 +6,9 @@ namespace Sofascore\PurgatoryBundle\Tests\Purger;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Sofascore\PurgatoryBundle\Listener\Enum\Action;
 use Sofascore\PurgatoryBundle\Purger\PurgeRequest;
+use Sofascore\PurgatoryBundle\Purger\PurgeSource;
 use Sofascore\PurgatoryBundle\RouteProvider\PurgeRoute;
 
 #[CoversClass(PurgeRequest::class)]
@@ -45,6 +47,7 @@ final class PurgeRequestTest extends TestCase
         self::assertInstanceOf(PurgeRequest::class, $purgeRequest);
         self::assertSame([], $purgeRequest->route->context);
         self::assertSame([[]], $purgeRequest->contexts);
+        self::assertSame([], $purgeRequest->sources);
     }
 
     public function testContextsSurviveSerialization(): void
@@ -53,6 +56,17 @@ final class PurgeRequestTest extends TestCase
             'http://localhost/foo',
             new PurgeRoute('route_foo', [], ['throttle' => 8]),
             [['throttle' => 8], []],
+        );
+
+        self::assertEquals($purgeRequest, unserialize(serialize($purgeRequest)));
+    }
+
+    public function testSourcesSurviveSerialization(): void
+    {
+        $purgeRequest = new PurgeRequest(
+            'http://localhost/foo',
+            new PurgeRoute('route_foo', []),
+            sources: [new PurgeSource(\stdClass::class, Action::Update, ['title'])],
         );
 
         self::assertEquals($purgeRequest, unserialize(serialize($purgeRequest)));

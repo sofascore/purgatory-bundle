@@ -154,5 +154,43 @@ You can then use `#[PurgePriority(Priority::High)]` on a controller class or act
 `#[PurgeOn]` accepts any `PurgeContext` too, so `#[PurgeOn(Comment::class, context: new PurgePriority(Priority::High))]`
 works as well.
 
+## Finding the Source of a Purge
+
+Each `PurgeRequest` has a `sources` list with a [`PurgeSource`][2] for every change that led to its URL. A source has
+the `class` of the changed object, the `action` and the changed `properties` in alphabetical order. Use it, for
+example, to log which changes cause the most purges:
+
+```php
+use Sofascore\PurgatoryBundle\Purger\PurgeSource;
+
+public function purge(iterable $purgeRequests): void
+{
+    foreach ($purgeRequests as $purgeRequest) {
+        $sources = array_map(
+            static fn (PurgeSource $source): string => sprintf(
+                '%s:%s[%s]',
+                $source->class,
+                $source->action->value,
+                implode(',', $source->properties),
+            ),
+            $purgeRequest->sources,
+        );
+
+        // e.g. ['App\Entity\Post:update[title]', 'App\Entity\Comment:create[author,post,text]']
+        $this->logger->info('Purging {url}', ['url' => $purgeRequest->url, 'sources' => $sources]);
+
+        // ...
+    }
+}
+```
+
+When a post is edited and commented on in the same flush, the request for the post's URL carries both sources. Changes
+of several objects of the same class, with the same action and properties, count as one source.
+
+The properties come from the change set of Doctrine, so a created object lists every property it is inserted with, and a
+removed object lists none. The list is empty when the purge request doesn't come from a change, for example when your
+own code creates it.
+
 [0]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/Purger/PurgerInterface.php
 [1]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/Attribute/PurgeContext.php
+[2]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/Purger/PurgeSource.php

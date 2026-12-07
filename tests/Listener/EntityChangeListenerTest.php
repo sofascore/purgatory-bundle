@@ -6,12 +6,15 @@ namespace Sofascore\PurgatoryBundle\Tests\Listener;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Event\PostPersistEventArgs;
+use Doctrine\ORM\Event\PostUpdateEventArgs;
 use Doctrine\ORM\UnitOfWork;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Sofascore\PurgatoryBundle\Listener\EntityChangeListener;
 use Sofascore\PurgatoryBundle\Listener\EntityChangePurgeSwitcher;
+use Sofascore\PurgatoryBundle\Listener\Enum\Action;
 use Sofascore\PurgatoryBundle\Purger\PurgeRequest;
 use Sofascore\PurgatoryBundle\Purger\PurgerInterface;
+use Sofascore\PurgatoryBundle\Purger\PurgeSource;
 use Sofascore\PurgatoryBundle\RouteProvider\PurgeRoute;
 use Sofascore\PurgatoryBundle\RouteProvider\RouteProviderInterface;
 use Sofascore\PurgatoryBundle\Test\InteractsWithPurgatory;
@@ -80,7 +83,7 @@ final class EntityChangeListenerTest extends AbstractKernelTestCase
         $purger = $this->createMock(PurgerInterface::class);
         $purger->expects(self::once())
             ->method('purge')
-            ->with([new PurgeRequest('http://localhost/foo', $throttled, [['throttle' => 8], []])]);
+            ->with([new PurgeRequest('http://localhost/foo', $throttled, [['throttle' => 8], []], [new PurgeSource(\stdClass::class, Action::Create)])]);
         $unitOfWork = self::createStub(UnitOfWork::class);
         $unitOfWork->method('getEntityChangeSet')->willReturn([]);
         $entityManager = self::createStub(EntityManagerInterface::class);
@@ -94,6 +97,48 @@ final class EntityChangeListenerTest extends AbstractKernelTestCase
         );
 
         $entityChangeListener->postPersist(new PostPersistEventArgs(new \stdClass(), $entityManager));
+        $entityChangeListener->process();
+    }
+
+    public function testSourcesOfEveryChangeBehindAUrlAreKept(): void
+    {
+        $route = new PurgeRoute('route_foo', []);
+        $post = new \stdClass();
+        $otherPost = new \stdClass();
+        $comment = new \ArrayObject();
+
+        $routeProvider = self::createStub(RouteProviderInterface::class);
+        $routeProvider->method('supports')->willReturn(true);
+        $routeProvider->method('provideRoutesFor')->willReturn([$route]);
+        $urlGenerator = self::createStub(UrlGeneratorInterface::class);
+        $urlGenerator->method('generate')->willReturn('http://localhost/foo');
+        $purger = $this->createMock(PurgerInterface::class);
+        $purger->expects(self::once())
+            ->method('purge')
+            ->with([new PurgeRequest('http://localhost/foo', $route, sources: [
+                new PurgeSource(\stdClass::class, Action::Update, ['body', 'title']),
+                new PurgeSource(\ArrayObject::class, Action::Create, ['text']),
+            ])]);
+        $unitOfWork = self::createStub(UnitOfWork::class);
+        $unitOfWork->method('getEntityChangeSet')->willReturnCallback(static fn (object $entity): array => match ($entity) {
+            $post => ['title' => ['a', 'b'], 'body' => ['c', 'd']],
+            // the same properties in another order are the same source
+            $otherPost => ['body' => ['e', 'f'], 'title' => ['g', 'h']],
+            $comment => ['text' => [null, 'i']],
+        });
+        $entityManager = self::createStub(EntityManagerInterface::class);
+        $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
+
+        $entityChangeListener = new EntityChangeListener(
+            [$routeProvider],
+            $urlGenerator,
+            $purger,
+            new EntityChangePurgeSwitcher(),
+        );
+
+        $entityChangeListener->postUpdate(new PostUpdateEventArgs($post, $entityManager));
+        $entityChangeListener->postUpdate(new PostUpdateEventArgs($otherPost, $entityManager));
+        $entityChangeListener->postPersist(new PostPersistEventArgs($comment, $entityManager));
         $entityChangeListener->process();
     }
 
@@ -192,7 +237,7 @@ final class EntityChangeListenerTest extends AbstractKernelTestCase
         $purger = $this->createMock(PurgerInterface::class);
         $purger->expects(self::once())
             ->method('purge')
-            ->with([new PurgeRequest('http://localhost/foo', new PurgeRoute('route_foo', []))]);
+            ->with([new PurgeRequest('http://localhost/foo', new PurgeRoute('route_foo', []), sources: [new PurgeSource(\stdClass::class, Action::Create)])]);
         $unitOfWork = self::createStub(UnitOfWork::class);
         $unitOfWork->method('getEntityChangeSet')->willReturn([]);
         $entityManager = self::createStub(EntityManagerInterface::class);
