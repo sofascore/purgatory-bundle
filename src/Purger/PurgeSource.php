@@ -10,7 +10,7 @@ final class PurgeSource
 {
     /**
      * @param class-string $class
-     * @param list<string> $properties the changed properties
+     * @param list<string> $properties the changed properties that led to the purge
      */
     public function __construct(
         public readonly string $class,

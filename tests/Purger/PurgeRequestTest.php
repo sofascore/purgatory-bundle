@@ -46,6 +46,7 @@ final class PurgeRequestTest extends TestCase
 
         self::assertInstanceOf(PurgeRequest::class, $purgeRequest);
         self::assertSame([], $purgeRequest->route->context);
+        self::assertNull($purgeRequest->route->properties);
         self::assertSame([[]], $purgeRequest->contexts);
         self::assertSame([], $purgeRequest->sources);
     }
@@ -65,7 +66,7 @@ final class PurgeRequestTest extends TestCase
     {
         $purgeRequest = new PurgeRequest(
             'http://localhost/foo',
-            new PurgeRoute('route_foo', []),
+            new PurgeRoute('route_foo', [], properties: ['title']),
             sources: [new PurgeSource(\stdClass::class, Action::Update, ['title'])],
         );
 

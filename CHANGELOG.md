@@ -12,7 +12,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Support `[*]` anywhere in a property path on Symfony 8.2+, such as followed by an index in `items[*][id]`, and `[\*]`
   for a literal `*` index by @HypeMC in https://github.com/sofascore/purgatory-bundle/pull/187
 - `sources` on purge requests to tell purgers which changes led to a purge, with the class, the action and the changed
-  properties of each change by @petarf-sofascore in https://github.com/sofascore/purgatory-bundle/pull/189
+  properties that caused it. Custom route providers can pass these properties to `PurgeRoute` by @petarf-sofascore
+  in https://github.com/sofascore/purgatory-bundle/pull/189
 
 ## [2.3.0] - 2026-12-02
 

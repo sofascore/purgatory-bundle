@@ -142,6 +142,45 @@ final class EntityChangeListenerTest extends AbstractKernelTestCase
         $entityChangeListener->process();
     }
 
+    public function testSourcesHaveThePropertiesOfTheirRoute(): void
+    {
+        $title = new PurgeRoute('route_foo', [], properties: ['title']);
+
+        $routeProvider = self::createStub(RouteProviderInterface::class);
+        $routeProvider->method('supports')->willReturn(true);
+        $routeProvider->method('provideRoutesFor')->willReturn([
+            $title,
+            new PurgeRoute('route_foo', [], properties: ['body']),
+            new PurgeRoute('route_foo', [], properties: ['title']),
+            // a route without properties stands for every changed property
+            new PurgeRoute('route_foo', []),
+        ]);
+        $urlGenerator = self::createStub(UrlGeneratorInterface::class);
+        $urlGenerator->method('generate')->willReturn('http://localhost/foo');
+        $purger = $this->createMock(PurgerInterface::class);
+        $purger->expects(self::once())
+            ->method('purge')
+            ->with([new PurgeRequest('http://localhost/foo', $title, sources: [
+                new PurgeSource(\stdClass::class, Action::Update, ['title']),
+                new PurgeSource(\stdClass::class, Action::Update, ['body']),
+                new PurgeSource(\stdClass::class, Action::Update, ['body', 'title']),
+            ])]);
+        $unitOfWork = self::createStub(UnitOfWork::class);
+        $unitOfWork->method('getEntityChangeSet')->willReturn(['title' => ['a', 'b'], 'body' => ['c', 'd']]);
+        $entityManager = self::createStub(EntityManagerInterface::class);
+        $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
+
+        $entityChangeListener = new EntityChangeListener(
+            [$routeProvider],
+            $urlGenerator,
+            $purger,
+            new EntityChangePurgeSwitcher(),
+        );
+
+        $entityChangeListener->postUpdate(new PostUpdateEventArgs(new \stdClass(), $entityManager));
+        $entityChangeListener->process();
+    }
+
     public function testUrlsAreNotPurgedOnFlushWhenInTransaction(): void
     {
         self::initializeApplication(['test_case' => 'EntityChangeListener', 'config' => 'no_middleware.yaml']);
