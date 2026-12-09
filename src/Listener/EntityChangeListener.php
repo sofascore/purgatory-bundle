@@ -90,7 +90,6 @@ final class EntityChangeListener implements ResetInterface
 
         $entity = $eventArgs->getObject();
         $entityChangeSet = $eventArgs->getObjectManager()->getUnitOfWork()->getEntityChangeSet($entity);
-        $source = null;
 
         foreach ($this->routeProviders as $routeProvider) {
             if (!$routeProvider->supports($action, $entity)) {
@@ -104,7 +103,7 @@ final class EntityChangeListener implements ResetInterface
                     referenceType: UrlGeneratorInterface::ABSOLUTE_URL,
                 );
 
-                $source ??= $this->getSource($entity, $action, $entityChangeSet);
+                $source = $this->getSource($entity, $action, $route->properties ?? array_keys($entityChangeSet));
                 $queued = $this->queuedPurgeRequests[$url] ?? null;
 
                 if (null === $queued) {
@@ -133,12 +132,11 @@ final class EntityChangeListener implements ResetInterface
     }
 
     /**
-     * @param array<string, mixed> $entityChangeSet
+     * @param list<string> $properties
      */
-    private function getSource(object $entity, Action $action, array $entityChangeSet): PurgeSource
+    private function getSource(object $entity, Action $action, array $properties): PurgeSource
     {
         // Doctrine appends the properties that a listener recomputes, so equal changes can list them in another order
-        $properties = array_keys($entityChangeSet);
         sort($properties);
 
         return $this->sources[$entity::class.':'.$action->value.':'.implode(',', $properties)]

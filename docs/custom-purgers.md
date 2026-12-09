@@ -157,8 +157,8 @@ works as well.
 ## Finding the Source of a Purge
 
 Each `PurgeRequest` has a `sources` list with a [`PurgeSource`][2] for every change that led to its URL. A source has
-the `class` of the changed object, the `action` and the changed `properties` in alphabetical order. Use it, for
-example, to log which changes cause the most purges:
+the `class` of the changed object, the `action` and the changed `properties` that caused the purge, in alphabetical
+order. Use it, for example, to log which changes cause the most purges:
 
 ```php
 use Sofascore\PurgatoryBundle\Purger\PurgeSource;
@@ -184,13 +184,21 @@ public function purge(iterable $purgeRequests): void
 }
 ```
 
-When a post is edited and commented on in the same flush, the request for the post's URL carries both sources. Changes
+The properties of a source are the changed properties that the subscription targets. A subscription without a target,
+such as `#[PurgeOn(Comment::class)]`, watches the whole object, so its sources list every changed property. The same is
+true for a target that is a relation, such as `target: 'comments'`, when one of the related objects changes.
+
+The changed properties come from the change set of Doctrine. A created object counts every property it is inserted
+with, which includes its identifier when the identifier comes from a sequence, but not when an identity column
+generates it. A removed object has no changed properties.
+
+When a post is edited and commented on in the same flush, the request for the post's URL carries both sources. A change
+that leads to the same URL through several subscriptions has a source for each set of properties they target. Changes
 of several objects of the same class, with the same action and properties, count as one source.
 
-The properties come from the change set of Doctrine, so a created object lists every property it is inserted with, and a
-removed object lists none. A created object lists its identifier when the identifier is part of the insert, for example
-when it comes from a sequence, but not when an identity column generates it. The list is empty when the purge request
-doesn't come from a change, for example when your own code creates it.
+The list is empty when the purge request doesn't come from a change, for example when your own code creates it. For
+the routes of a [custom route provider](custom-route-providers.md), a source lists every changed property, unless the
+provider passes the properties that led to a route.
 
 [0]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/Purger/PurgerInterface.php
 [1]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/Attribute/PurgeContext.php

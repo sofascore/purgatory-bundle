@@ -55,11 +55,11 @@ abstract class AbstractEntityRouteProvider implements RouteProviderInterface
     {
         $class = $entity::class;
         $properties = $this->getChangedProperties($entity, $entityChangeSet);
-        $processedSubscriptionIds = [];
+        $matches = [];
 
         do {
             if (null !== $subscriptions = $this->getSubscriptions(key: $class)) {
-                yield from $this->processValidSubscriptions($subscriptions, $entityChangeSet, $entity, $action, $processedSubscriptionIds);
+                $this->matchSubscriptions($subscriptions, null, $matches);
             }
 
             foreach ($properties as $property) {
@@ -67,27 +67,46 @@ abstract class AbstractEntityRouteProvider implements RouteProviderInterface
                     continue;
                 }
 
-                yield from $this->processValidSubscriptions($subscriptions, $entityChangeSet, $entity, $action, $processedSubscriptionIds);
+                $this->matchSubscriptions($subscriptions, $property, $matches);
             }
         } while (false !== $class = get_parent_class($class));
+
+        yield from $this->processValidSubscriptions($matches, $entityChangeSet, $entity, $action);
     }
 
     /**
+     * A subscription is registered under every property it targets, and the same one can also be configured for a
+     * parent class, so it is matched once per entity change, together with every changed property it targets.
+     *
+     * @param ?string                                                        $property null for the subscriptions without a target
+     * @param array<string, array{Subscriptions, int, ?array<string, true>}> $matches  the targeted properties are null when a
+     *                                                                                 subscription watches the whole entity
+     */
+    private function matchSubscriptions(Subscriptions $subscriptions, ?string $property, array &$matches): void
+    {
+        foreach ($subscriptions as $index => $subscription) {
+            $subscriptionId = $this->subscriptionIds[$subscriptions->key()][$index] ??= self::createSubscriptionId($subscription);
+
+            if (!isset($matches[$subscriptionId])) {
+                $matches[$subscriptionId] = [$subscriptions, $index, null === $property ? null : [$property => true]];
+            } elseif (null === $property) {
+                $matches[$subscriptionId][2] = null;
+            } elseif (null !== $matches[$subscriptionId][2]) {
+                $matches[$subscriptionId][2][$property] = true;
+            }
+        }
+    }
+
+    /**
+     * @param array<string, array{Subscriptions, int, ?array<string, true>}>             $matches
      * @param array<string, array{mixed, mixed}|PersistentCollection<array-key, object>> $entityChangeSet
-     * @param array<string, true>                                                        $processedSubscriptionIds
      *
      * @return iterable<int, PurgeRoute>
      */
-    private function processValidSubscriptions(Subscriptions $subscriptions, array $entityChangeSet, object $entity, Action $action, array &$processedSubscriptionIds): iterable
+    private function processValidSubscriptions(array $matches, array $entityChangeSet, object $entity, Action $action): iterable
     {
-        foreach ($subscriptions as $index => $subscription) {
-            // a subscription is registered under every property it targets, and the same one can also be
-            // configured for a parent class, it only needs to be processed once per entity change
-            $subscriptionId = $this->subscriptionIds[$subscriptions->key()][$index] ??= self::createSubscriptionId($subscription);
-            if (isset($processedSubscriptionIds[$subscriptionId])) {
-                continue;
-            }
-            $processedSubscriptionIds[$subscriptionId] = true;
+        foreach ($matches as [$subscriptions, $index, $targetedProperties]) {
+            $subscription = $subscriptions->toArray()[$index];
 
             if (isset($subscription['actions']) && !\in_array($action, $subscription['actions'], true)) {
                 continue;
@@ -141,11 +160,15 @@ abstract class AbstractEntityRouteProvider implements RouteProviderInterface
                 }
             }
 
+            // a subscription without a target watches the whole entity, and the change set of a removed entity is empty
+            $changedProperties = array_keys(null === $targetedProperties ? $entityChangeSet : array_intersect_key($targetedProperties, $entityChangeSet));
+
             foreach ($this->processRouteParamValues($routeParamValues, $routeParamConfigs, $entityChangeSet) as $routeParams) {
                 yield new PurgeRoute(
                     name: $subscription['routeName'],
                     params: $routeParams,
                     context: $subscription['context'] ?? [],
+                    properties: $changedProperties,
                 );
             }
         }

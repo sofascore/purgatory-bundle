@@ -40,6 +40,26 @@ class MyPostRouteProvider implements RouteProviderInterface
 }
 ```
 
+## Passing the Changed Properties
+
+Purgers can find out which changes led to a purge, see
+[Finding the Source of a Purge](custom-purgers.md#finding-the-source-of-a-purge). For the routes of your provider, the
+source lists every changed property. When only some of them lead to a route, pass them in the `properties` argument
+of `PurgeRoute`:
+
+```php
+public function provideRoutesFor(Action $action, object $entity, array $entityChangeSet): iterable
+{
+    if (isset($entityChangeSet['title'])) {
+        yield new PurgeRoute(
+            name: 'post_titles',
+            params: [],
+            properties: ['title'],
+        );
+    }
+}
+```
+
 ## Registering Your Custom Route Provider
 
 If you're not using
