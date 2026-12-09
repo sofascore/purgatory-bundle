@@ -216,6 +216,12 @@ final class PurgatoryPropertyAccessorTest extends TestCase
             'expectedResult' => ['a', 'b', 'c'],
         ];
 
+        yield 'nested null-safe wildcards' => [
+            'array' => ['posts' => [['tags' => ['a', 'b']], ['tags' => []], ['tags' => ['c']]]],
+            'propertyPath' => '[posts][*?][tags][*?]',
+            'expectedResult' => ['a', 'b', 'c'],
+        ];
+
         yield 'nested arrays read from every element are merged one level' => [
             'array' => ['posts' => [['tags' => [['a', 'b'], ['c']]], ['tags' => [['d']]]]],
             'propertyPath' => '[posts][*][tags]',

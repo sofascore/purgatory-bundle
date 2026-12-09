@@ -65,7 +65,7 @@ final class PurgatoryPropertyAccessor
     {
         $value = $this->propertyAccessor->getValue($objectOrArray, $propertyPath);
 
-        if (!str_contains((string) $propertyPath, '[*]')) {
+        if (!str_contains((string) $propertyPath, '[*]') && !str_contains((string) $propertyPath, '[*?]')) {
             return $value;
         }
 
