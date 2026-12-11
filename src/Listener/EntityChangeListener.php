@@ -89,7 +89,10 @@ final class EntityChangeListener implements ResetInterface
         }
 
         $entity = $eventArgs->getObject();
-        $entityChangeSet = $eventArgs->getObjectManager()->getUnitOfWork()->getEntityChangeSet($entity);
+        $entityManager = $eventArgs->getObjectManager();
+        $entityChangeSet = $entityManager->getUnitOfWork()->getEntityChangeSet($entity);
+        // $entity::class is the class of a proxy when the entity was loaded lazily, e.g. through a relation
+        $class = $entityManager->getClassMetadata($entity::class)->getName();
 
         foreach ($this->routeProviders as $routeProvider) {
             if (!$routeProvider->supports($action, $entity)) {
@@ -103,7 +106,7 @@ final class EntityChangeListener implements ResetInterface
                     referenceType: UrlGeneratorInterface::ABSOLUTE_URL,
                 );
 
-                $source = $this->getSource($entity, $action, $route->properties ?? array_keys($entityChangeSet));
+                $source = $this->getSource($class, $action, $route->properties ?? array_keys($entityChangeSet));
                 $queued = $this->queuedPurgeRequests[$url] ?? null;
 
                 if (null === $queued) {
@@ -132,14 +135,15 @@ final class EntityChangeListener implements ResetInterface
     }
 
     /**
+     * @param class-string $class
      * @param list<string> $properties
      */
-    private function getSource(object $entity, Action $action, array $properties): PurgeSource
+    private function getSource(string $class, Action $action, array $properties): PurgeSource
     {
         // Doctrine appends the properties that a listener recomputes, so equal changes can list them in another order
         sort($properties);
 
-        return $this->sources[$entity::class.':'.$action->value.':'.implode(',', $properties)]
-            ??= new PurgeSource($entity::class, $action, $properties);
+        return $this->sources[$class.':'.$action->value.':'.implode(',', $properties)]
+            ??= new PurgeSource($class, $action, $properties);
     }
 }

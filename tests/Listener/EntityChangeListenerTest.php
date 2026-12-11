@@ -7,6 +7,7 @@ namespace Sofascore\PurgatoryBundle\Tests\Listener;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Event\PostPersistEventArgs;
 use Doctrine\ORM\Event\PostUpdateEventArgs;
+use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\UnitOfWork;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Sofascore\PurgatoryBundle\Listener\EntityChangeListener;
@@ -88,6 +89,7 @@ final class EntityChangeListenerTest extends AbstractKernelTestCase
         $unitOfWork->method('getEntityChangeSet')->willReturn([]);
         $entityManager = self::createStub(EntityManagerInterface::class);
         $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
+        $entityManager->method('getClassMetadata')->willReturnCallback(static fn (string $class): ClassMetadata => new ClassMetadata($class));
 
         $entityChangeListener = new EntityChangeListener(
             [$routeProvider],
@@ -128,6 +130,7 @@ final class EntityChangeListenerTest extends AbstractKernelTestCase
         });
         $entityManager = self::createStub(EntityManagerInterface::class);
         $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
+        $entityManager->method('getClassMetadata')->willReturnCallback(static fn (string $class): ClassMetadata => new ClassMetadata($class));
 
         $entityChangeListener = new EntityChangeListener(
             [$routeProvider],
@@ -169,6 +172,7 @@ final class EntityChangeListenerTest extends AbstractKernelTestCase
         $unitOfWork->method('getEntityChangeSet')->willReturn(['title' => ['a', 'b'], 'body' => ['c', 'd']]);
         $entityManager = self::createStub(EntityManagerInterface::class);
         $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
+        $entityManager->method('getClassMetadata')->willReturnCallback(static fn (string $class): ClassMetadata => new ClassMetadata($class));
 
         $entityChangeListener = new EntityChangeListener(
             [$routeProvider],
@@ -178,6 +182,37 @@ final class EntityChangeListenerTest extends AbstractKernelTestCase
         );
 
         $entityChangeListener->postUpdate(new PostUpdateEventArgs(new \stdClass(), $entityManager));
+        $entityChangeListener->process();
+    }
+
+    public function testSourcesOfAProxyHaveTheClassOfTheEntity(): void
+    {
+        $route = new PurgeRoute('route_foo', []);
+
+        $routeProvider = self::createStub(RouteProviderInterface::class);
+        $routeProvider->method('supports')->willReturn(true);
+        $routeProvider->method('provideRoutesFor')->willReturn([$route]);
+        $urlGenerator = self::createStub(UrlGeneratorInterface::class);
+        $urlGenerator->method('generate')->willReturn('http://localhost/foo');
+        $purger = $this->createMock(PurgerInterface::class);
+        $purger->expects(self::once())
+            ->method('purge')
+            ->with([new PurgeRequest('http://localhost/foo', $route, sources: [new PurgeSource(\stdClass::class, Action::Update, ['title'])])]);
+        $unitOfWork = self::createStub(UnitOfWork::class);
+        $unitOfWork->method('getEntityChangeSet')->willReturn(['title' => ['a', 'b']]);
+        $entityManager = self::createStub(EntityManagerInterface::class);
+        $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
+        // like Doctrine, which gives a proxy the metadata of the class it extends
+        $entityManager->method('getClassMetadata')->willReturn(new ClassMetadata(\stdClass::class));
+
+        $entityChangeListener = new EntityChangeListener(
+            [$routeProvider],
+            $urlGenerator,
+            $purger,
+            new EntityChangePurgeSwitcher(),
+        );
+
+        $entityChangeListener->postUpdate(new PostUpdateEventArgs(new class extends \stdClass {}, $entityManager));
         $entityChangeListener->process();
     }
 
@@ -281,6 +316,7 @@ final class EntityChangeListenerTest extends AbstractKernelTestCase
         $unitOfWork->method('getEntityChangeSet')->willReturn([]);
         $entityManager = self::createStub(EntityManagerInterface::class);
         $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
+        $entityManager->method('getClassMetadata')->willReturnCallback(static fn (string $class): ClassMetadata => new ClassMetadata($class));
 
         $switcher = new EntityChangePurgeSwitcher(true);
         $entityChangeListener = new EntityChangeListener(
