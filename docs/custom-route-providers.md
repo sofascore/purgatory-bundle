@@ -40,6 +40,22 @@ class MyPostRouteProvider implements RouteProviderInterface
 }
 ```
 
+## Registering Your Custom Route Provider
+
+If you're not using
+Symfony's [autoconfigure](https://symfony.com/doc/current/service_container.html#the-autoconfigure-option) feature, you
+need to manually tag the service:
+
+```yaml
+# services.yaml
+App\RouteProvider\MyPostRouteProvider:
+    tags:
+        - { name: 'purgatory.route_provider' }
+```
+
+By tagging it with `purgatory.route_provider`, the bundle will automatically recognize and use your custom route
+provider when processing purge requests.
+
 ## Passing the Changed Properties
 
 Purgers can find out which changes led to a purge, see
@@ -59,22 +75,6 @@ public function provideRoutesFor(Action $action, object $entity, array $entityCh
     }
 }
 ```
-
-## Registering Your Custom Route Provider
-
-If you're not using
-Symfony's [autoconfigure](https://symfony.com/doc/current/service_container.html#the-autoconfigure-option) feature, you
-need to manually tag the service:
-
-```yaml
-# services.yaml
-App\RouteProvider\MyPostRouteProvider:
-    tags:
-        - { name: 'purgatory.route_provider' }
-```
-
-By tagging it with `purgatory.route_provider`, the bundle will automatically recognize and use your custom route
-provider when processing purge requests.
 
 [0]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/RouteProvider/RouteProviderInterface.php
 [1]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/RouteProvider/PurgeRoute.php
