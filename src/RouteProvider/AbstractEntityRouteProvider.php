@@ -59,7 +59,7 @@ abstract class AbstractEntityRouteProvider implements RouteProviderInterface
 
         do {
             if (null !== $subscriptions = $this->getSubscriptions(key: $class)) {
-                $this->matchSubscriptions($subscriptions, null, $matches);
+                $this->collectSubscriptions($subscriptions, null, $matches);
             }
 
             foreach ($properties as $property) {
@@ -67,7 +67,7 @@ abstract class AbstractEntityRouteProvider implements RouteProviderInterface
                     continue;
                 }
 
-                $this->matchSubscriptions($subscriptions, $property, $matches);
+                $this->collectSubscriptions($subscriptions, $property, $matches);
             }
         } while (false !== $class = get_parent_class($class));
 
@@ -76,13 +76,13 @@ abstract class AbstractEntityRouteProvider implements RouteProviderInterface
 
     /**
      * A subscription is registered under every property it targets, and the same one can also be configured for a
-     * parent class, so it is matched once per entity change, together with every changed property it targets.
+     * parent class, so it is collected once per entity change, together with every changed property it targets.
      *
      * @param ?string                                                        $property null for the subscriptions without a target
      * @param array<string, array{Subscriptions, int, ?array<string, true>}> $matches  the targeted properties are null when a
      *                                                                                 subscription watches the whole entity
      */
-    private function matchSubscriptions(Subscriptions $subscriptions, ?string $property, array &$matches): void
+    private function collectSubscriptions(Subscriptions $subscriptions, ?string $property, array &$matches): void
     {
         foreach ($subscriptions as $index => $subscription) {
             $subscriptionId = $this->subscriptionIds[$subscriptions->key()][$index] ??= self::createSubscriptionId($subscription);
