@@ -9,6 +9,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\PersistentCollection;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -36,6 +37,7 @@ use Sofascore\PurgatoryBundle\Tests\Fixtures\IfCallables;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\PropertyAccess\PropertyAccess;
+use Symfony\Component\PropertyAccess\PropertyAccessorBuilder;
 
 #[CoversClass(AbstractEntityRouteProvider::class)]
 #[CoversClass(UpdatedEntityRouteProvider::class)]
@@ -324,6 +326,42 @@ final class UpdatedEntityRouteProviderTest extends TestCase
         self::assertSame(['name' => 'pets_route', 'params' => ['param1' => 3], 'context' => []], (array) $routes[0]);
     }
 
+    #[RequiresMethod(PropertyAccessorBuilder::class, 'enableWildcardReads')]
+    public function testOldValuesOfArrayAreReadThroughWildcard(): void
+    {
+        $routeProvider = $this->createRouteProvider([
+            'stdClass::translations' => [
+                [
+                    'routeName' => 'translations_route',
+                    'routeParams' => [
+                        'param1' => [
+                            'type' => PropertyValues::type(),
+                            'values' => ['translations[*][locale]'],
+                        ],
+                    ],
+                ],
+            ],
+        ], false);
+
+        $entity = new \stdClass();
+        $entity->translations = [['locale' => 'en']];
+
+        $routes = [...$routeProvider->provideRoutesFor(
+            action: Action::Update,
+            entity: $entity,
+            entityChangeSet: [
+                'translations' => [[['locale' => 'de'], ['locale' => 'fr']], $entity->translations],
+            ],
+        )];
+
+        self::assertCount(3, $routes);
+        self::assertContainsOnlyInstancesOf(PurgeRoute::class, $routes);
+
+        self::assertSame(['name' => 'translations_route', 'params' => ['param1' => 'en'], 'context' => []], (array) $routes[0]);
+        self::assertSame(['name' => 'translations_route', 'params' => ['param1' => 'de'], 'context' => []], (array) $routes[1]);
+        self::assertSame(['name' => 'translations_route', 'params' => ['param1' => 'fr'], 'context' => []], (array) $routes[2]);
+    }
+
     public function testProvideRoutesToPurgeWithArrayAccess(): void
     {
         $routeProvider = $this->createRouteProvider([
@@ -599,7 +637,14 @@ final class UpdatedEntityRouteProviderTest extends TestCase
                 ->willReturnOnConsecutiveCalls(true, true, false);
         }
 
-        $propertyAccessor = new PurgatoryPropertyAccessor(PropertyAccess::createPropertyAccessor());
+        $propertyAccessorBuilder = PropertyAccess::createPropertyAccessorBuilder();
+
+        // @TODO Remove the check when Symfony <8.2 support is dropped
+        if (method_exists($propertyAccessorBuilder, 'enableWildcardReads')) {
+            $propertyAccessorBuilder->enableWildcardReads();
+        }
+
+        $propertyAccessor = new PurgatoryPropertyAccessor($propertyAccessorBuilder->getPropertyAccessor());
 
         $routeParamValueResolvers = [
             PropertyValues::type() => static fn () => new PropertyValuesResolver($propertyAccessor),
