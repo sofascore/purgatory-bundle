@@ -6,12 +6,16 @@ namespace Sofascore\PurgatoryBundle\Tests\Listener;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Event\PostPersistEventArgs;
+use Doctrine\ORM\Event\PostUpdateEventArgs;
+use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\UnitOfWork;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Sofascore\PurgatoryBundle\Listener\EntityChangeListener;
 use Sofascore\PurgatoryBundle\Listener\EntityChangePurgeSwitcher;
+use Sofascore\PurgatoryBundle\Listener\Enum\Action;
 use Sofascore\PurgatoryBundle\Purger\PurgeRequest;
 use Sofascore\PurgatoryBundle\Purger\PurgerInterface;
+use Sofascore\PurgatoryBundle\Purger\PurgeSource;
 use Sofascore\PurgatoryBundle\RouteProvider\PurgeRoute;
 use Sofascore\PurgatoryBundle\RouteProvider\RouteProviderInterface;
 use Sofascore\PurgatoryBundle\Test\InteractsWithPurgatory;
@@ -80,11 +84,12 @@ final class EntityChangeListenerTest extends AbstractKernelTestCase
         $purger = $this->createMock(PurgerInterface::class);
         $purger->expects(self::once())
             ->method('purge')
-            ->with([new PurgeRequest('http://localhost/foo', $throttled, [['throttle' => 8], []])]);
+            ->with([new PurgeRequest('http://localhost/foo', $throttled, [['throttle' => 8], []], [new PurgeSource(\stdClass::class, Action::Create)])]);
         $unitOfWork = self::createStub(UnitOfWork::class);
         $unitOfWork->method('getEntityChangeSet')->willReturn([]);
         $entityManager = self::createStub(EntityManagerInterface::class);
         $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
+        $entityManager->method('getClassMetadata')->willReturnCallback(static fn (string $class): ClassMetadata => new ClassMetadata($class));
 
         $entityChangeListener = new EntityChangeListener(
             [$routeProvider],
@@ -94,6 +99,120 @@ final class EntityChangeListenerTest extends AbstractKernelTestCase
         );
 
         $entityChangeListener->postPersist(new PostPersistEventArgs(new \stdClass(), $entityManager));
+        $entityChangeListener->process();
+    }
+
+    public function testSourcesOfEveryChangeBehindAUrlAreKept(): void
+    {
+        $route = new PurgeRoute('route_foo', []);
+        $post = new \stdClass();
+        $otherPost = new \stdClass();
+        $comment = new \ArrayObject();
+
+        $routeProvider = self::createStub(RouteProviderInterface::class);
+        $routeProvider->method('supports')->willReturn(true);
+        $routeProvider->method('provideRoutesFor')->willReturn([$route]);
+        $urlGenerator = self::createStub(UrlGeneratorInterface::class);
+        $urlGenerator->method('generate')->willReturn('http://localhost/foo');
+        $purger = $this->createMock(PurgerInterface::class);
+        $purger->expects(self::once())
+            ->method('purge')
+            ->with([new PurgeRequest('http://localhost/foo', $route, sources: [
+                new PurgeSource(\stdClass::class, Action::Update, ['body', 'title']),
+                new PurgeSource(\ArrayObject::class, Action::Create, ['text']),
+            ])]);
+        $unitOfWork = self::createStub(UnitOfWork::class);
+        $unitOfWork->method('getEntityChangeSet')->willReturnCallback(static fn (object $entity): array => match ($entity) {
+            $post => ['title' => ['a', 'b'], 'body' => ['c', 'd']],
+            // the same properties in another order are the same source
+            $otherPost => ['body' => ['e', 'f'], 'title' => ['g', 'h']],
+            $comment => ['text' => [null, 'i']],
+        });
+        $entityManager = self::createStub(EntityManagerInterface::class);
+        $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
+        $entityManager->method('getClassMetadata')->willReturnCallback(static fn (string $class): ClassMetadata => new ClassMetadata($class));
+
+        $entityChangeListener = new EntityChangeListener(
+            [$routeProvider],
+            $urlGenerator,
+            $purger,
+            new EntityChangePurgeSwitcher(),
+        );
+
+        $entityChangeListener->postUpdate(new PostUpdateEventArgs($post, $entityManager));
+        $entityChangeListener->postUpdate(new PostUpdateEventArgs($otherPost, $entityManager));
+        $entityChangeListener->postPersist(new PostPersistEventArgs($comment, $entityManager));
+        $entityChangeListener->process();
+    }
+
+    public function testSourcesHaveThePropertiesOfTheirRoute(): void
+    {
+        $title = new PurgeRoute('route_foo', [], properties: ['title']);
+
+        $routeProvider = self::createStub(RouteProviderInterface::class);
+        $routeProvider->method('supports')->willReturn(true);
+        $routeProvider->method('provideRoutesFor')->willReturn([
+            $title,
+            new PurgeRoute('route_foo', [], properties: ['body']),
+            new PurgeRoute('route_foo', [], properties: ['title']),
+            // a route without properties stands for every changed property
+            new PurgeRoute('route_foo', []),
+        ]);
+        $urlGenerator = self::createStub(UrlGeneratorInterface::class);
+        $urlGenerator->method('generate')->willReturn('http://localhost/foo');
+        $purger = $this->createMock(PurgerInterface::class);
+        $purger->expects(self::once())
+            ->method('purge')
+            ->with([new PurgeRequest('http://localhost/foo', $title, sources: [
+                new PurgeSource(\stdClass::class, Action::Update, ['title']),
+                new PurgeSource(\stdClass::class, Action::Update, ['body']),
+                new PurgeSource(\stdClass::class, Action::Update, ['body', 'title']),
+            ])]);
+        $unitOfWork = self::createStub(UnitOfWork::class);
+        $unitOfWork->method('getEntityChangeSet')->willReturn(['title' => ['a', 'b'], 'body' => ['c', 'd']]);
+        $entityManager = self::createStub(EntityManagerInterface::class);
+        $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
+        $entityManager->method('getClassMetadata')->willReturnCallback(static fn (string $class): ClassMetadata => new ClassMetadata($class));
+
+        $entityChangeListener = new EntityChangeListener(
+            [$routeProvider],
+            $urlGenerator,
+            $purger,
+            new EntityChangePurgeSwitcher(),
+        );
+
+        $entityChangeListener->postUpdate(new PostUpdateEventArgs(new \stdClass(), $entityManager));
+        $entityChangeListener->process();
+    }
+
+    public function testSourcesOfAProxyHaveTheClassOfTheEntity(): void
+    {
+        $route = new PurgeRoute('route_foo', []);
+
+        $routeProvider = self::createStub(RouteProviderInterface::class);
+        $routeProvider->method('supports')->willReturn(true);
+        $routeProvider->method('provideRoutesFor')->willReturn([$route]);
+        $urlGenerator = self::createStub(UrlGeneratorInterface::class);
+        $urlGenerator->method('generate')->willReturn('http://localhost/foo');
+        $purger = $this->createMock(PurgerInterface::class);
+        $purger->expects(self::once())
+            ->method('purge')
+            ->with([new PurgeRequest('http://localhost/foo', $route, sources: [new PurgeSource(\stdClass::class, Action::Update, ['title'])])]);
+        $unitOfWork = self::createStub(UnitOfWork::class);
+        $unitOfWork->method('getEntityChangeSet')->willReturn(['title' => ['a', 'b']]);
+        $entityManager = self::createStub(EntityManagerInterface::class);
+        $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
+        // like Doctrine, which gives a proxy the metadata of the class it extends
+        $entityManager->method('getClassMetadata')->willReturn(new ClassMetadata(\stdClass::class));
+
+        $entityChangeListener = new EntityChangeListener(
+            [$routeProvider],
+            $urlGenerator,
+            $purger,
+            new EntityChangePurgeSwitcher(),
+        );
+
+        $entityChangeListener->postUpdate(new PostUpdateEventArgs(new class extends \stdClass {}, $entityManager));
         $entityChangeListener->process();
     }
 
@@ -136,15 +255,18 @@ final class EntityChangeListenerTest extends AbstractKernelTestCase
         /** @var EntityChangeListener $entityChangeListener */
         $entityChangeListener = self::getContainer()->get('sofascore.purgatory.entity_change_listener');
         $queuedPurgeRequestsReflection = new \ReflectionProperty(EntityChangeListener::class, 'queuedPurgeRequests');
+        $sourcesReflection = new \ReflectionProperty(EntityChangeListener::class, 'sources');
 
         self::assertSame(
             ['http://localhost/'.$name, 'http://example.test/foo'],
             array_keys($queuedPurgeRequestsReflection->getValue($entityChangeListener)),
         );
+        self::assertNotEmpty($sourcesReflection->getValue($entityChangeListener));
 
         self::getContainer()->get('services_resetter')->reset();
 
         self::assertSame([], $queuedPurgeRequestsReflection->getValue($entityChangeListener));
+        self::assertSame([], $sourcesReflection->getValue($entityChangeListener));
 
         $entityChangeListener->process();
 
@@ -192,11 +314,12 @@ final class EntityChangeListenerTest extends AbstractKernelTestCase
         $purger = $this->createMock(PurgerInterface::class);
         $purger->expects(self::once())
             ->method('purge')
-            ->with([new PurgeRequest('http://localhost/foo', new PurgeRoute('route_foo', []))]);
+            ->with([new PurgeRequest('http://localhost/foo', new PurgeRoute('route_foo', []), sources: [new PurgeSource(\stdClass::class, Action::Create)])]);
         $unitOfWork = self::createStub(UnitOfWork::class);
         $unitOfWork->method('getEntityChangeSet')->willReturn([]);
         $entityManager = self::createStub(EntityManagerInterface::class);
         $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
+        $entityManager->method('getClassMetadata')->willReturnCallback(static fn (string $class): ClassMetadata => new ClassMetadata($class));
 
         $switcher = new EntityChangePurgeSwitcher(true);
         $entityChangeListener = new EntityChangeListener(
