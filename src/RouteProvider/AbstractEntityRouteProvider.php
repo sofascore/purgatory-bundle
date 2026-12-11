@@ -160,7 +160,7 @@ abstract class AbstractEntityRouteProvider implements RouteProviderInterface
                 }
             }
 
-            // a subscription without a target watches the whole entity, and the change set of a removed entity is empty
+            // every property of a removed entity matches, changed or not
             $changedProperties = array_keys(null === $targetedProperties ? $entityChangeSet : array_intersect_key($targetedProperties, $entityChangeSet));
 
             foreach ($this->processRouteParamValues($routeParamValues, $routeParamConfigs, $entityChangeSet) as $routeParams) {

@@ -765,7 +765,7 @@ final class ApplicationTest extends AbstractKernelTestCase
         $this->entityManager->remove($plane);
         $this->entityManager->flush();
 
-        // the change set of a removed entity is empty
+        // remove() is handled before the flush computes a change set
         self::assertEquals([new PurgeSource(Plane::class, Action::Delete)], self::getPurgedSources($path));
     }
 

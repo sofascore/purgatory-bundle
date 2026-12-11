@@ -100,6 +100,24 @@ final class RemovedEntityRouteProviderTest extends TestCase
         self::assertSame(['name' => 'qux_route', 'params' => ['param1' => 2, 'param2' => null], 'context' => [], 'properties' => []], (array) $routes[5]);
     }
 
+    public function testRoutesOfARemovedOrphanHaveThePropertiesItChanged(): void
+    {
+        $routeProvider = $this->createRouteProvider([
+            'stdClass' => [['routeName' => 'foo_route']],
+            'stdClass::foo' => [['routeName' => 'bar_route']],
+            'stdClass::bar' => [['routeName' => 'baz_route']],
+        ], false);
+
+        // Doctrine removes an orphan after it computes the change sets of the flush
+        $routes = [...$routeProvider->provideRoutesFor(Action::Delete, new \stdClass(), ['foo' => [1, null]])];
+
+        self::assertSame([
+            ['name' => 'foo_route', 'params' => [], 'context' => [], 'properties' => ['foo']],
+            ['name' => 'bar_route', 'params' => [], 'context' => [], 'properties' => ['foo']],
+            ['name' => 'baz_route', 'params' => [], 'context' => [], 'properties' => []],
+        ], array_map(static fn (PurgeRoute $route): array => (array) $route, $routes));
+    }
+
     public function testProvideRoutesToPurgeWithIf(): void
     {
         $routeProvider = $this->createRouteProvider([

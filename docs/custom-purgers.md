@@ -190,7 +190,7 @@ true for a target that is a relation, such as `target: 'comments'`, when one of 
 
 The changed properties come from the change set of Doctrine. A created object counts every property it is inserted
 with, which includes its identifier when the identifier comes from a sequence, but not when an identity column
-generates it. A removed object has no changed properties.
+generates it. A removed object has no changed properties, unless it's an orphan removed by `orphanRemoval`.
 
 When a post is edited and commented on in the same flush, the request for the post's URL carries both sources. A change
 that leads to the same URL through several subscriptions has a source for each set of properties they target. Changes
