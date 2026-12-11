@@ -176,7 +176,7 @@ public function purge(iterable $purgeRequests): void
             $purgeRequest->sources,
         );
 
-        // e.g. ['App\Entity\Post:update[title]', 'App\Entity\Comment:create[author,post,text]']
+        // For example ['App\Entity\Post:update[title]', 'App\Entity\Comment:create[author,post,text]']
         $this->logger->info('Purging {url}', ['url' => $purgeRequest->url, 'sources' => $sources]);
 
         // ...
