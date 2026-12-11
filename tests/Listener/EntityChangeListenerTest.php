@@ -255,15 +255,18 @@ final class EntityChangeListenerTest extends AbstractKernelTestCase
         /** @var EntityChangeListener $entityChangeListener */
         $entityChangeListener = self::getContainer()->get('sofascore.purgatory.entity_change_listener');
         $queuedPurgeRequestsReflection = new \ReflectionProperty(EntityChangeListener::class, 'queuedPurgeRequests');
+        $sourcesReflection = new \ReflectionProperty(EntityChangeListener::class, 'sources');
 
         self::assertSame(
             ['http://localhost/'.$name, 'http://example.test/foo'],
             array_keys($queuedPurgeRequestsReflection->getValue($entityChangeListener)),
         );
+        self::assertNotEmpty($sourcesReflection->getValue($entityChangeListener));
 
         self::getContainer()->get('services_resetter')->reset();
 
         self::assertSame([], $queuedPurgeRequestsReflection->getValue($entityChangeListener));
+        self::assertSame([], $sourcesReflection->getValue($entityChangeListener));
 
         $entityChangeListener->process();
 
