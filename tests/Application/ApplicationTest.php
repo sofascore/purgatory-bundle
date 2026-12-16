@@ -7,7 +7,9 @@ namespace Sofascore\PurgatoryBundle\Tests\Application;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\RequiresMethod;
+use Sofascore\PurgatoryBundle\Listener\Enum\Action;
 use Sofascore\PurgatoryBundle\Purger\PurgeRequest;
+use Sofascore\PurgatoryBundle\Purger\PurgeSource;
 use Sofascore\PurgatoryBundle\Test\InteractsWithPurgatory;
 use Sofascore\PurgatoryBundle\Tests\Functional\AbstractKernelTestCase;
 use Sofascore\PurgatoryBundle\Tests\Functional\TestApplication\Controller\AnimalController;
@@ -736,6 +738,38 @@ final class ApplicationTest extends AbstractKernelTestCase
     }
 
     /**
+     * @see VehicleController::numberOfEnginesAction
+     */
+    public function testSourcesReachThePurger(): void
+    {
+        $plane = new Plane();
+        $plane->name = 'Weeee';
+        $plane->numberOfEngines = 6;
+        $this->entityManager->persist($plane);
+        $this->entityManager->flush();
+
+        $path = '/vehicle/'.$plane->id.'/number-of-engines';
+
+        self::assertEquals([new PurgeSource(Plane::class, Action::Create, ['numberOfEngines'])], self::getPurgedSources($path));
+
+        self::clearPurger();
+
+        $plane->name = 'Wooosh';
+        $plane->numberOfEngines = 4;
+        $this->entityManager->flush();
+
+        self::assertEquals([new PurgeSource(Plane::class, Action::Update, ['numberOfEngines'])], self::getPurgedSources($path));
+
+        self::clearPurger();
+
+        $this->entityManager->remove($plane);
+        $this->entityManager->flush();
+
+        // remove() is handled before the flush computes a change set
+        self::assertEquals([new PurgeSource(Plane::class, Action::Delete)], self::getPurgedSources($path));
+    }
+
+    /**
      * @see PersonController::personListForCountryAction
      */
     public function testPurgeRouteWithOptionalRouteParam(): void
@@ -1189,5 +1223,20 @@ final class ApplicationTest extends AbstractKernelTestCase
         self::assertCount(1, $purgeRequests);
 
         return $purgeRequests[0]->contexts;
+    }
+
+    /**
+     * @return list<PurgeSource>
+     */
+    private static function getPurgedSources(string $path): array
+    {
+        $purgeRequests = array_values(array_filter(
+            self::getPurger()->getPurgedRequests(),
+            static fn (PurgeRequest $purgeRequest): bool => str_ends_with($purgeRequest->url, $path),
+        ));
+
+        self::assertCount(1, $purgeRequests);
+
+        return $purgeRequests[0]->sources;
     }
 }
