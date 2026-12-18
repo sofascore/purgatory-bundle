@@ -16,7 +16,7 @@ interface RouteProviderInterface
      * @param T                                                                          $entity
      * @param array<string, array{mixed, mixed}|PersistentCollection<array-key, object>> $entityChangeSet
      *
-     * @return iterable<int, PurgeRoute>
+     * @return iterable<int, PurgeRoute|PurgeRouteMatch>
      */
     public function provideRoutesFor(
         Action $action,

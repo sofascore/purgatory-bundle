@@ -101,7 +101,7 @@ abstract class AbstractEntityRouteProvider implements RouteProviderInterface
      * @param array<string, array{Subscriptions, int, ?array<string, true>}>             $matches
      * @param array<string, array{mixed, mixed}|PersistentCollection<array-key, object>> $entityChangeSet
      *
-     * @return iterable<int, PurgeRoute>
+     * @return iterable<int, PurgeRouteMatch>
      */
     private function processValidSubscriptions(array $matches, array $entityChangeSet, object $entity, Action $action): iterable
     {
@@ -164,10 +164,12 @@ abstract class AbstractEntityRouteProvider implements RouteProviderInterface
             $changedProperties = array_keys(null === $targetedProperties ? $entityChangeSet : array_intersect_key($targetedProperties, $entityChangeSet));
 
             foreach ($this->processRouteParamValues($routeParamValues, $routeParamConfigs, $entityChangeSet) as $routeParams) {
-                yield new PurgeRoute(
-                    name: $subscription['routeName'],
-                    params: $routeParams,
-                    context: $subscription['context'] ?? [],
+                yield new PurgeRouteMatch(
+                    route: new PurgeRoute(
+                        name: $subscription['routeName'],
+                        params: $routeParams,
+                        context: $subscription['context'] ?? [],
+                    ),
                     properties: $changedProperties,
                 );
             }

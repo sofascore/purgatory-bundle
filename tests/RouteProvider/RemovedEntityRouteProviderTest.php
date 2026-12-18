@@ -24,7 +24,7 @@ use Sofascore\PurgatoryBundle\RouteParamValueResolver\PropertyValuesResolver;
 use Sofascore\PurgatoryBundle\RouteParamValueResolver\RawValuesResolver;
 use Sofascore\PurgatoryBundle\RouteProvider\AbstractEntityRouteProvider;
 use Sofascore\PurgatoryBundle\RouteProvider\PropertyAccess\PurgatoryPropertyAccessor;
-use Sofascore\PurgatoryBundle\RouteProvider\PurgeRoute;
+use Sofascore\PurgatoryBundle\RouteProvider\PurgeRouteMatch;
 use Sofascore\PurgatoryBundle\RouteProvider\RemovedEntityRouteProvider;
 use Sofascore\PurgatoryBundle\Tests\Fixtures\DummyStringEnum;
 use Symfony\Component\DependencyInjection\ServiceLocator;
@@ -90,14 +90,14 @@ final class RemovedEntityRouteProviderTest extends TestCase
         $routes = [...$routeProvider->provideRoutesFor(Action::Delete, $entity, [])];
 
         self::assertCount(6, $routes);
-        self::assertContainsOnlyInstancesOf(PurgeRoute::class, $routes);
+        self::assertContainsOnlyInstancesOf(PurgeRouteMatch::class, $routes);
 
-        self::assertSame(['name' => 'foo_route', 'params' => [], 'context' => [], 'properties' => []], (array) $routes[0]);
-        self::assertSame(['name' => 'bar_route', 'params' => [], 'context' => [], 'properties' => []], (array) $routes[1]);
-        self::assertSame(['name' => 'baz_route', 'params' => ['param1' => 1, 'param2' => 3], 'context' => [], 'properties' => []], (array) $routes[2]);
-        self::assertSame(['name' => 'baz_route', 'params' => ['param1' => 2, 'param2' => 3], 'context' => [], 'properties' => []], (array) $routes[3]);
-        self::assertSame(['name' => 'qux_route', 'params' => ['param1' => 1, 'param2' => null], 'context' => [], 'properties' => []], (array) $routes[4]);
-        self::assertSame(['name' => 'qux_route', 'params' => ['param1' => 2, 'param2' => null], 'context' => [], 'properties' => []], (array) $routes[5]);
+        self::assertSame(['name' => 'foo_route', 'params' => [], 'context' => [], 'properties' => []], self::toArray($routes[0]));
+        self::assertSame(['name' => 'bar_route', 'params' => [], 'context' => [], 'properties' => []], self::toArray($routes[1]));
+        self::assertSame(['name' => 'baz_route', 'params' => ['param1' => 1, 'param2' => 3], 'context' => [], 'properties' => []], self::toArray($routes[2]));
+        self::assertSame(['name' => 'baz_route', 'params' => ['param1' => 2, 'param2' => 3], 'context' => [], 'properties' => []], self::toArray($routes[3]));
+        self::assertSame(['name' => 'qux_route', 'params' => ['param1' => 1, 'param2' => null], 'context' => [], 'properties' => []], self::toArray($routes[4]));
+        self::assertSame(['name' => 'qux_route', 'params' => ['param1' => 2, 'param2' => null], 'context' => [], 'properties' => []], self::toArray($routes[5]));
     }
 
     public function testProvideRoutesToPurgeWithIf(): void
@@ -140,10 +140,10 @@ final class RemovedEntityRouteProviderTest extends TestCase
         $routes = [...$routeProvider->provideRoutesFor(Action::Delete, $entity, [])];
 
         self::assertCount(2, $routes);
-        self::assertContainsOnlyInstancesOf(PurgeRoute::class, $routes);
+        self::assertContainsOnlyInstancesOf(PurgeRouteMatch::class, $routes);
 
-        self::assertSame(['name' => 'foo_route', 'params' => [], 'context' => [], 'properties' => []], (array) $routes[0]);
-        self::assertSame(['name' => 'bar_route', 'params' => [], 'context' => [], 'properties' => []], (array) $routes[1]);
+        self::assertSame(['name' => 'foo_route', 'params' => [], 'context' => [], 'properties' => []], self::toArray($routes[0]));
+        self::assertSame(['name' => 'bar_route', 'params' => [], 'context' => [], 'properties' => []], self::toArray($routes[1]));
     }
 
     public function testExceptionIsThrownWhenEntityMetadataIsNotFound(): void
@@ -223,17 +223,17 @@ final class RemovedEntityRouteProviderTest extends TestCase
         $routes = [...$routeProvider->provideRoutesFor(Action::Delete, $entity, [])];
 
         self::assertCount(6, $routes);
-        self::assertContainsOnlyInstancesOf(PurgeRoute::class, $routes);
+        self::assertContainsOnlyInstancesOf(PurgeRouteMatch::class, $routes);
 
         // RawValueResolver
-        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'foo'], 'context' => [], 'properties' => []], (array) $routes[0]);
-        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 1], 'context' => [], 'properties' => []], (array) $routes[1]);
-        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => null], 'context' => [], 'properties' => []], (array) $routes[2]);
+        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'foo'], 'context' => [], 'properties' => []], self::toArray($routes[0]));
+        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 1], 'context' => [], 'properties' => []], self::toArray($routes[1]));
+        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => null], 'context' => [], 'properties' => []], self::toArray($routes[2]));
 
         // EnumValueResolver
-        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'case1'], 'context' => [], 'properties' => []], (array) $routes[3]);
-        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'case2'], 'context' => [], 'properties' => []], (array) $routes[4]);
-        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'case3'], 'context' => [], 'properties' => []], (array) $routes[5]);
+        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'case1'], 'context' => [], 'properties' => []], self::toArray($routes[3]));
+        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'case2'], 'context' => [], 'properties' => []], self::toArray($routes[4]));
+        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'case3'], 'context' => [], 'properties' => []], self::toArray($routes[5]));
     }
 
     private function createRouteProvider(array $configuration, bool $withExpressionLang): RemovedEntityRouteProvider
@@ -284,5 +284,13 @@ final class RemovedEntityRouteProviderTest extends TestCase
             $propertyAccessor,
             $managerRegistry,
         );
+    }
+
+    /**
+     * @return array{name: string, params: array<string, ?scalar>, context: array<array-key, mixed>, properties: list<string>}
+     */
+    private static function toArray(PurgeRouteMatch $match): array
+    {
+        return [...(array) $match->route, 'properties' => $match->properties];
     }
 }

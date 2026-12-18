@@ -10,8 +10,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - `sources` on purge requests to tell purgers which changes led to a purge, with the class, the action and the changed
-  properties that caused it. Custom route providers can pass these properties to `PurgeRoute` by @petarf-sofascore
-  in https://github.com/sofascore/purgatory-bundle/pull/189
+  properties that caused it. Custom route providers can pass these properties by yielding a `PurgeRouteMatch`
+  by @petarf-sofascore in https://github.com/sofascore/purgatory-bundle/pull/189
 
 ## [2.3.0] - 2026-12-02
 

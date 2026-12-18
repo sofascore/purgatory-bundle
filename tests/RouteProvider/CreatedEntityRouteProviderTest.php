@@ -21,7 +21,7 @@ use Sofascore\PurgatoryBundle\RouteParamValueResolver\RawValuesResolver;
 use Sofascore\PurgatoryBundle\RouteProvider\AbstractEntityRouteProvider;
 use Sofascore\PurgatoryBundle\RouteProvider\CreatedEntityRouteProvider;
 use Sofascore\PurgatoryBundle\RouteProvider\PropertyAccess\PurgatoryPropertyAccessor;
-use Sofascore\PurgatoryBundle\RouteProvider\PurgeRoute;
+use Sofascore\PurgatoryBundle\RouteProvider\PurgeRouteMatch;
 use Sofascore\PurgatoryBundle\Tests\Fixtures\DummyChildEntity;
 use Sofascore\PurgatoryBundle\Tests\Fixtures\DummyParentEntity;
 use Sofascore\PurgatoryBundle\Tests\Fixtures\DummyStringEnum;
@@ -86,12 +86,12 @@ final class CreatedEntityRouteProviderTest extends TestCase
         )];
 
         self::assertCount(4, $routes);
-        self::assertContainsOnlyInstancesOf(PurgeRoute::class, $routes);
+        self::assertContainsOnlyInstancesOf(PurgeRouteMatch::class, $routes);
 
-        self::assertSame(['name' => 'foo_route', 'params' => [], 'context' => [], 'properties' => ['foo', 'bar', 'baz']], (array) $routes[0]);
-        self::assertSame(['name' => 'bar_route', 'params' => [], 'context' => [], 'properties' => ['foo']], (array) $routes[1]);
-        self::assertSame(['name' => 'baz_route', 'params' => ['param1' => 1, 'param2' => 3], 'context' => [], 'properties' => ['foo']], (array) $routes[2]);
-        self::assertSame(['name' => 'baz_route', 'params' => ['param1' => 2, 'param2' => 3], 'context' => [], 'properties' => ['foo']], (array) $routes[3]);
+        self::assertSame(['name' => 'foo_route', 'params' => [], 'context' => [], 'properties' => ['foo', 'bar', 'baz']], self::toArray($routes[0]));
+        self::assertSame(['name' => 'bar_route', 'params' => [], 'context' => [], 'properties' => ['foo']], self::toArray($routes[1]));
+        self::assertSame(['name' => 'baz_route', 'params' => ['param1' => 1, 'param2' => 3], 'context' => [], 'properties' => ['foo']], self::toArray($routes[2]));
+        self::assertSame(['name' => 'baz_route', 'params' => ['param1' => 2, 'param2' => 3], 'context' => [], 'properties' => ['foo']], self::toArray($routes[3]));
     }
 
     public function testSubscriptionTargetingSeveralChangedPropertiesIsProcessedOnce(): void
@@ -132,8 +132,8 @@ final class CreatedEntityRouteProviderTest extends TestCase
         )];
 
         self::assertCount(2, $routes);
-        self::assertSame(['name' => 'foo_route', 'params' => ['param' => 3], 'context' => [], 'properties' => ['foo', 'bar']], (array) $routes[0]);
-        self::assertSame(['name' => 'bar_route', 'params' => [], 'context' => [], 'properties' => ['bar']], (array) $routes[1]);
+        self::assertSame(['name' => 'foo_route', 'params' => ['param' => 3], 'context' => [], 'properties' => ['foo', 'bar']], self::toArray($routes[0]));
+        self::assertSame(['name' => 'bar_route', 'params' => [], 'context' => [], 'properties' => ['bar']], self::toArray($routes[1]));
     }
 
     public function testSubscriptionRegisteredForParentAndChildClassIsProcessedOnce(): void
@@ -171,8 +171,8 @@ final class CreatedEntityRouteProviderTest extends TestCase
         )];
 
         self::assertCount(2, $routes);
-        self::assertSame(['name' => 'foo_route', 'params' => ['param' => 1], 'context' => [], 'properties' => ['foo']], (array) $routes[0]);
-        self::assertSame(['name' => 'child_route', 'params' => [], 'context' => [], 'properties' => ['foo']], (array) $routes[1]);
+        self::assertSame(['name' => 'foo_route', 'params' => ['param' => 1], 'context' => [], 'properties' => ['foo']], self::toArray($routes[0]));
+        self::assertSame(['name' => 'child_route', 'params' => [], 'context' => [], 'properties' => ['foo']], self::toArray($routes[1]));
     }
 
     public function testSubscriptionAlsoRegisteredWithoutATargetGetsEveryChangedProperty(): void
@@ -200,7 +200,7 @@ final class CreatedEntityRouteProviderTest extends TestCase
         self::assertSame([
             ['name' => 'child_route', 'params' => [], 'context' => [], 'properties' => ['foo', 'bar']],
             ['name' => 'parent_route', 'params' => [], 'context' => [], 'properties' => ['foo', 'bar']],
-        ], array_map(static fn (PurgeRoute $route): array => (array) $route, $routes));
+        ], array_map(self::toArray(...), $routes));
     }
 
     public function testProvideRoutesToPurgeWithIf(): void
@@ -251,10 +251,10 @@ final class CreatedEntityRouteProviderTest extends TestCase
         )];
 
         self::assertCount(2, $routes);
-        self::assertContainsOnlyInstancesOf(PurgeRoute::class, $routes);
+        self::assertContainsOnlyInstancesOf(PurgeRouteMatch::class, $routes);
 
-        self::assertSame(['name' => 'foo_route', 'params' => [], 'context' => [], 'properties' => ['foo', 'bar', 'baz']], (array) $routes[0]);
-        self::assertSame(['name' => 'bar_route', 'params' => [], 'context' => [], 'properties' => ['foo']], (array) $routes[1]);
+        self::assertSame(['name' => 'foo_route', 'params' => [], 'context' => [], 'properties' => ['foo', 'bar', 'baz']], self::toArray($routes[0]));
+        self::assertSame(['name' => 'bar_route', 'params' => [], 'context' => [], 'properties' => ['foo']], self::toArray($routes[1]));
     }
 
     public function testExceptionIsThrownWhenIfIsUsedWithoutExpressionLangInstalled(): void
@@ -319,17 +319,17 @@ final class CreatedEntityRouteProviderTest extends TestCase
         )];
 
         self::assertCount(6, $routes);
-        self::assertContainsOnlyInstancesOf(PurgeRoute::class, $routes);
+        self::assertContainsOnlyInstancesOf(PurgeRouteMatch::class, $routes);
 
         // RawValueResolver
-        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'foo'], 'context' => [], 'properties' => ['foo']], (array) $routes[0]);
-        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 1], 'context' => [], 'properties' => ['foo']], (array) $routes[1]);
-        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => null], 'context' => [], 'properties' => ['foo']], (array) $routes[2]);
+        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'foo'], 'context' => [], 'properties' => ['foo']], self::toArray($routes[0]));
+        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 1], 'context' => [], 'properties' => ['foo']], self::toArray($routes[1]));
+        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => null], 'context' => [], 'properties' => ['foo']], self::toArray($routes[2]));
 
         // EnumValueResolver
-        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'case1'], 'context' => [], 'properties' => ['foo']], (array) $routes[3]);
-        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'case2'], 'context' => [], 'properties' => ['foo']], (array) $routes[4]);
-        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'case3'], 'context' => [], 'properties' => ['foo']], (array) $routes[5]);
+        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'case1'], 'context' => [], 'properties' => ['foo']], self::toArray($routes[3]));
+        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'case2'], 'context' => [], 'properties' => ['foo']], self::toArray($routes[4]));
+        self::assertSame(['name' => 'foo_route', 'params' => ['foo' => 'case3'], 'context' => [], 'properties' => ['foo']], self::toArray($routes[5]));
     }
 
     public function testRoutesCarryTheContextOfTheirSubscription(): void
@@ -349,8 +349,8 @@ final class CreatedEntityRouteProviderTest extends TestCase
         $routes = [...$routeProvider->provideRoutesFor(Action::Create, new \stdClass(), [])];
 
         self::assertCount(2, $routes);
-        self::assertSame(['name' => 'foo_route', 'params' => [], 'context' => ['throttle' => 8], 'properties' => []], (array) $routes[0]);
-        self::assertSame(['name' => 'bar_route', 'params' => [], 'context' => [], 'properties' => []], (array) $routes[1]);
+        self::assertSame(['name' => 'foo_route', 'params' => [], 'context' => ['throttle' => 8], 'properties' => []], self::toArray($routes[0]));
+        self::assertSame(['name' => 'bar_route', 'params' => [], 'context' => [], 'properties' => []], self::toArray($routes[1]));
     }
 
     private function createRouteProvider(array $configuration, bool $withExpressionLang): CreatedEntityRouteProvider
@@ -382,5 +382,13 @@ final class CreatedEntityRouteProviderTest extends TestCase
             ]),
             $propertyAccessor,
         );
+    }
+
+    /**
+     * @return array{name: string, params: array<string, ?scalar>, context: array<array-key, mixed>, properties: list<string>}
+     */
+    private static function toArray(PurgeRouteMatch $match): array
+    {
+        return [...(array) $match->route, 'properties' => $match->properties];
     }
 }

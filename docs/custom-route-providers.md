@@ -44,16 +44,17 @@ class MyPostRouteProvider implements RouteProviderInterface
 
 Purgers can find out which changes led to a purge, see
 [Finding the Source of a Purge](custom-purgers.md#finding-the-source-of-a-purge). For the routes of your provider, the
-source lists every changed property. When only some of them lead to a route, pass them in the `properties` argument
-of `PurgeRoute`:
+source lists every changed property. When only some of them lead to a route, yield a [`PurgeRouteMatch`][2] with the
+route and these properties instead:
 
 ```php
+use Sofascore\PurgatoryBundle\RouteProvider\PurgeRouteMatch;
+
 public function provideRoutesFor(Action $action, object $entity, array $entityChangeSet): iterable
 {
     if (isset($entityChangeSet['title'])) {
-        yield new PurgeRoute(
-            name: 'post_titles',
-            params: [],
+        yield new PurgeRouteMatch(
+            route: new PurgeRoute(name: 'post_titles', params: []),
             properties: ['title'],
         );
     }
@@ -78,3 +79,4 @@ provider when processing purge requests.
 
 [0]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/RouteProvider/RouteProviderInterface.php
 [1]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/RouteProvider/PurgeRoute.php
+[2]: https://github.com/sofascore/purgatory-bundle/blob/2.x/src/RouteProvider/PurgeRouteMatch.php

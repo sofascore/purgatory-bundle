@@ -14,6 +14,7 @@ use Sofascore\PurgatoryBundle\Listener\Enum\Action;
 use Sofascore\PurgatoryBundle\Purger\PurgeRequest;
 use Sofascore\PurgatoryBundle\Purger\PurgerInterface;
 use Sofascore\PurgatoryBundle\Purger\PurgeSource;
+use Sofascore\PurgatoryBundle\RouteProvider\PurgeRouteMatch;
 use Sofascore\PurgatoryBundle\RouteProvider\RouteProviderInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Service\ResetInterface;
@@ -97,13 +98,20 @@ final class EntityChangeListener implements ResetInterface
             }
 
             foreach ($routeProvider->provideRoutesFor($action, $entity, $entityChangeSet) as $route) {
+                if ($route instanceof PurgeRouteMatch) {
+                    $properties = $route->properties;
+                    $route = $route->route;
+                } else {
+                    $properties = array_keys($entityChangeSet);
+                }
+
                 $url = $this->urlGenerator->generate(
                     name: $route->name,
                     parameters: $route->params,
                     referenceType: UrlGeneratorInterface::ABSOLUTE_URL,
                 );
 
-                $source = $this->getSource($entity, $action, $route->properties ?? array_keys($entityChangeSet));
+                $source = $this->getSource($entity, $action, $properties);
                 $queued = $this->queuedPurgeRequests[$url] ?? null;
 
                 if (null === $queued) {

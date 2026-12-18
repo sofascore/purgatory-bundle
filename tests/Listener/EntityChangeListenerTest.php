@@ -16,6 +16,7 @@ use Sofascore\PurgatoryBundle\Purger\PurgeRequest;
 use Sofascore\PurgatoryBundle\Purger\PurgerInterface;
 use Sofascore\PurgatoryBundle\Purger\PurgeSource;
 use Sofascore\PurgatoryBundle\RouteProvider\PurgeRoute;
+use Sofascore\PurgatoryBundle\RouteProvider\PurgeRouteMatch;
 use Sofascore\PurgatoryBundle\RouteProvider\RouteProviderInterface;
 use Sofascore\PurgatoryBundle\Test\InteractsWithPurgatory;
 use Sofascore\PurgatoryBundle\Tests\Functional\AbstractKernelTestCase;
@@ -142,25 +143,25 @@ final class EntityChangeListenerTest extends AbstractKernelTestCase
         $entityChangeListener->process();
     }
 
-    public function testSourcesHaveThePropertiesOfTheirRoute(): void
+    public function testSourcesHaveThePropertiesOfTheirRouteMatch(): void
     {
-        $title = new PurgeRoute('route_foo', [], properties: ['title']);
+        $route = new PurgeRoute('route_foo', []);
 
         $routeProvider = self::createStub(RouteProviderInterface::class);
         $routeProvider->method('supports')->willReturn(true);
         $routeProvider->method('provideRoutesFor')->willReturn([
-            $title,
-            new PurgeRoute('route_foo', [], properties: ['body']),
-            new PurgeRoute('route_foo', [], properties: ['title']),
-            // a route without properties stands for every changed property
-            new PurgeRoute('route_foo', []),
+            new PurgeRouteMatch($route, ['title']),
+            new PurgeRouteMatch($route, ['body']),
+            new PurgeRouteMatch($route, ['title']),
+            // a bare route stands for every changed property
+            $route,
         ]);
         $urlGenerator = self::createStub(UrlGeneratorInterface::class);
         $urlGenerator->method('generate')->willReturn('http://localhost/foo');
         $purger = $this->createMock(PurgerInterface::class);
         $purger->expects(self::once())
             ->method('purge')
-            ->with([new PurgeRequest('http://localhost/foo', $title, sources: [
+            ->with([new PurgeRequest('http://localhost/foo', $route, sources: [
                 new PurgeSource(\stdClass::class, Action::Update, ['title']),
                 new PurgeSource(\stdClass::class, Action::Update, ['body']),
                 new PurgeSource(\stdClass::class, Action::Update, ['body', 'title']),
